@@ -23,13 +23,16 @@ end function
 
 ' Bytes of the book m.book: up to 512 KB a call. invalid: not had, m.zipWhy says why.
 function bookBytes(offset as longinteger, length as longinteger) as object
+    ' (true until all of it is here: a book not read to its end is not a book without a cover)
+    m.unread = true
     pair = m.pairs[m.book.server.id]
     if pair = invalid
         m.zipWhy = "not paired"
         return invalid
     end if
-    file = "tmp:/part.bin"
-    whole = "tmp:/whole.bin"
+    ' (a name of its own for each task: a cover may still be on its way as a book is opened)
+    file = "tmp:/" + m.top.subtype() + "-part.bin"
+    whole = "tmp:/" + m.top.subtype() + "-whole.bin"
     DeleteFile(whole)
     done& = 0
     while done& < length
@@ -49,6 +52,7 @@ function bookBytes(offset as longinteger, length as longinteger) as object
         m.zipRead += b.Count()
         if length <= 524288
             DeleteFile(file)
+            m.unread = false
             return b
         end if
         kept = false
@@ -71,6 +75,7 @@ function bookBytes(offset as longinteger, length as longinteger) as object
         m.zipWhy = b.Count().ToStr() + " bytes kept of " + length.ToStr().Trim()
         return invalid
     end if
+    m.unread = false
     return b
 end function
 
@@ -166,19 +171,30 @@ end function
 
 ' A file of the book as text; invalid: not had. `most`: refused when it is larger.
 function zipText(entries as object, name as string, most as integer) as dynamic
+    out = "tmp:/" + m.top.subtype() + "-out.txt"
+    if not zipFile(entries, name, most, out) then return invalid
+    text = ReadAsciiFile(out)
+    DeleteFile(out)
+    ' (a mark some files begin with)
+    if Len(text) > 0 and Asc(Left(text, 1)) = 65279 then text = Mid(text, 2)
+    return text
+end function
+
+' A file of the book, unpacked, into the file `out`. False: not had, m.zipWhy says why.
+function zipFile(entries as object, name as string, most as integer, out as string) as boolean
     m.zipWhy = ""
     entry = entries[name]
     if entry = invalid
         m.zipWhy = name + " is not in the book"
-        return invalid
+        return false
     end if
     if (entry.f and 1) = 1 or (entry.m <> 0 and entry.m <> 8)
         m.zipWhy = name + " is encrypted, or packed in a way not read here"
-        return invalid
+        return false
     end if
     if entry.c > most or entry.s > most
         m.zipWhy = name + " is too large to be what it is named"
-        return invalid
+        return false
     end if
     clock = CreateObject("roTimespan")
     want& = 30 + Len(name) * 2 + 128 + entry.c
@@ -187,18 +203,17 @@ function zipText(entries as object, name as string, most as integer) as dynamic
     start& = dataStart(entry, b)
     if start& = 0
         if m.zipWhy = "" then m.zipWhy = name + " has no header"
-        return invalid
+        return false
     end if
     from = Int(start& - entry.o)
     length = Int(entry.c)
     if from + length > b.Count()
         b = bookBytes(start&, entry.c)
-        if b = invalid then return invalid
+        if b = invalid then return false
         from = 0
     end if
     readTook = clock.TotalMilliseconds()
     clock.Mark()
-    out = "tmp:/out.txt"
     DeleteFile(out)
     how = "stored"
     if entry.m = 0
@@ -216,19 +231,14 @@ function zipText(entries as object, name as string, most as integer) as dynamic
             made = inflate(b, from, length, Int(entry.s))
             if made = invalid
                 m.zipWhy = name + " could not be unpacked"
-                return invalid
+                return false
             end if
             made.WriteFile(out)
         end if
     end if
     unpackTook = clock.TotalMilliseconds()
-    clock.Mark()
-    text = ReadAsciiFile(out)
-    DeleteFile(out)
-    ' (a mark some files begin with)
-    if Len(text) > 0 and Asc(Left(text, 1)) = 65279 then text = Mid(text, 2)
-    print "book: "; name; " - "; length; " bytes read in "; readTook; " ms, unpacked "; how; " to "; Int(entry.s); " in "; unpackTook; " ms, a text in "; clock.TotalMilliseconds(); " ms"
-    return text
+    if m.quiet <> true then print "book: "; name; " - "; length; " bytes read in "; readTook; " ms, unpacked "; how; " to "; Int(entry.s); " in "; unpackTook; " ms"
+    return true
 end function
 
 ' The packed bytes given to ourselves as a gzip answer, and got back unpacked. False: it did
@@ -240,10 +250,13 @@ function unpackByRoku(b as object, from as integer, length as integer, entry as 
     ear.SetMessagePort(port)
     ear.SetReuseAddr(true)
     if m.unpackTurn = invalid then m.unpackTurn = 0
+    ' (the covers' ports are not the open book's)
+    first = 47900
+    if m.top.subtype() = "CoverTask" then first = 48000
     ready = false
     for tries = 1 to 5
         m.unpackTurn = (m.unpackTurn + 1) mod 90
-        where = "127.0.0.1:" + (47900 + m.unpackTurn).ToStr()
+        where = "127.0.0.1:" + (first + m.unpackTurn).ToStr()
         addr = CreateObject("roSocketAddress")
         addr.SetAddress(where)
         if ear.SetAddress(addr)

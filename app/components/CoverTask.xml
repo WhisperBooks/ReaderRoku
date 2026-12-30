@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The covers: taken out of the books one at a time, kept on the Roku. -->
+<component name="CoverTask" extends="Task">
+  <interface>
+    <!-- The books, as LinkTask's list has them; a new list ends the one before. -->
+    <field id="books" type="array" alwaysNotify="true" />
+    <!-- The first book on the screen: its row and the ones after go before the others. -->
+    <field id="near" type="integer" value="0" />
+    <!-- Set while a book is open: its server is left alone. -->
+    <field id="hold" type="boolean" value="false" />
+    <!-- A cover: { list, i which book, file ("" = it has none), title, author }. -->
+    <field id="said" type="assocarray" alwaysNotify="true" />
+    <!-- Which list `books` is: given back in `said`. -->
+    <field id="list" type="integer" value="0" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/source/pairs.brs" />
+  <script type="text/brightscript" uri="pkg:/source/inflate.brs" />
+  <script type="text/brightscript" uri="pkg:/source/zip.brs" />
+  <script type="text/brightscript" uri="pkg:/source/times.brs" />
+  <script type="text/brightscript" uri="pkg:/source/epub.brs" />
+  <script type="text/brightscript" uri="pkg:/source/mp4.brs" />
+  <script type="text/brightscript" uri="pkg:/components/CoverTask.brs" />
+</component>

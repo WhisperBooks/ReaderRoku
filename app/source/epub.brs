@@ -102,7 +102,8 @@ function entities(text as string) as string
     return out
 end function
 
-' The package: { title, chapters: [{ path, overlay }] }; invalid: m.zipWhy says why.
+' The package: { title, author, cover (its picture's path, "" none), chapters: [{ path, overlay }] };
+' invalid: m.zipWhy says why.
 function readPackage(entries as object) as object
     if entries["META-INF/rights.xml"] <> invalid
         m.zipWhy = "copy-protected: it cannot be read here"
@@ -140,6 +141,12 @@ function readPackage(entries as object) as object
     items.SetModeCaseSensitive()
     spine = []
     title = ""
+    author = ""
+    ' the cover: the item marked so (EPUB 3), the one the meta "cover" names (EPUB 2), or a picture
+    ' that is called so
+    marked = ""
+    coverId = ""
+    called = ""
     for each piece in piecesOf(text)
         at = Instr(1, piece, ">")
         if at > 1
@@ -150,7 +157,18 @@ function readPackage(entries as object) as object
             else if name = "item"
                 id = attr(tag, "id")
                 href = attr(tag, "href")
-                if id <> "" and href <> "" then items[id] = { path: resolvePath(href, folder), kind: attr(tag, "media-type"), overlay: attr(tag, "media-overlay") }
+                if id <> "" and href <> ""
+                    item = { path: resolvePath(href, folder), kind: attr(tag, "media-type"), overlay: attr(tag, "media-overlay") }
+                    items[id] = item
+                    if item.kind.StartsWith("image/")
+                        if Instr(1, " " + attr(tag, "properties") + " ", " cover-image ") > 0 then marked = item.path
+                        if called = "" and (Instr(1, LCase(id), "cover") > 0 or Instr(1, LCase(item.path), "cover") > 0) then called = item.path
+                    end if
+                end if
+            else if name = "meta"
+                if attr(tag, "name") = "cover" then coverId = attr(tag, "content")
+            else if name = "creator" and author = ""
+                author = tidy(entities(Mid(piece, at + 1)))
             else if name = "itemref"
                 id = attr(tag, "idref")
                 if id <> "" then spine.Push(id)
@@ -168,11 +186,17 @@ function readPackage(entries as object) as object
             chapters.Push({ path: item.path, overlay: overlay })
         end if
     end for
+    cover = marked
+    if cover = "" and coverId <> "" and items[coverId] <> invalid
+        if items[coverId].kind.StartsWith("image/") then cover = items[coverId].path
+    end if
+    if cover = "" then cover = called
+    if cover <> "" and entries[cover] = invalid then cover = ""
     if chapters.Count() = 0
         m.zipWhy = "it has no chapter that can be read"
         return invalid
     end if
-    return { title: title, chapters: chapters }
+    return { title: title, author: author, cover: cover, chapters: chapters }
 end function
 
 ' A media overlay's clips: { ids (a text's id -> its clip), begins (ms), ends (as written: few

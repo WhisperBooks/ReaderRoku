@@ -6,10 +6,14 @@ numbers it shows, and lists its .epub, .m4b and .m4a books. A read-along .epub i
 by page, each word (or sentence, as the book has it) lit as it is heard and its sentence shaded; an audiobook is
 played. Everything is streamed.
 
-Where a book or an audiobook was left is kept on the Roku (the last 60), and shown in its row; so is
-the text's size.
+The books are a shelf of covers, eight in a row. A cover is taken out of its book once (the row
+chosen first; none while a book is open) and kept on the Roku, which may throw it away when it
+needs the room: it is then taken again. A book without one shows its title.
 
-Not yet: folders of .mp3 files, covers, pictures in a book.
+Where a book or an audiobook was left is kept on the Roku (the last 60; every 15 seconds and at each
+jump), and shown under its cover; so is the text's size.
+
+Not yet: folders of .mp3 files, pictures in a book.
 
 ## Build
 
@@ -41,7 +45,8 @@ Node 20 or later. Once: `npm install`. Then:
 | | * twice | the pairing is forgotten |
 | The six numbers | Left, Right / Up, Down | the number / changes it |
 | | OK / Back | pairs / cancels |
-| Books | OK | opens |
+| Books | the arrows | another book: its whole title and its author stand above |
+| | OK | opens |
 | A page | OK | the menu: Play / Pause (chosen: OK twice), Text size, the chapters |
 | | Play / Pause | plays, pauses |
 | | Left, Right | a sentence back, on |

@@ -33,7 +33,7 @@ sub onBook()
     askAddress(false)
 end sub
 
-' Each minute, and when the sound stops: where it is.
+' Each 15 s (Home ends the app with no word: seen, zip 08), at a jump, and when the sound stops: where it is.
 sub onKeep()
     if m.audio.duration <= 0 or m.first then return
     at = heardAt()
@@ -139,6 +139,7 @@ sub onSettle()
     print "player: to "; clockWords(m.aim)
     soundTo(m.aim)
     m.aim = -1.0
+    onKeep()
 end sub
 
 ' So many seconds on; presses that follow each other are one way.

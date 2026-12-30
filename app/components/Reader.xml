@@ -15,7 +15,8 @@
     <Label id="title" translation="[160, 90]" width="1600" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
     <Label id="note" translation="[160, 166]" width="1600" font="font:SmallSystemFont" color="0x9FB2C6FF" />
     <LabelList id="servers" translation="[160, 240]" itemSize="[1600, 66]" numRows="10" color="0xFFFFFFFF" focusedColor="0x1C3454FF" focusBitmapBlendColor="0xFFBE2EFF" vertFocusAnimationStyle="floatingFocus" />
-    <LabelList id="books" translation="[160, 240]" itemSize="[1600, 66]" numRows="10" color="0xFFFFFFFF" focusedColor="0x1C3454FF" focusBitmapBlendColor="0xFFBE2EFF" vertFocusAnimationStyle="floatingFocus" visible="false" />
+    <!-- 8 covers in a row on Full HD, two to three, 16 apart: Epubunum's ui-design-1.md 3. -->
+    <MarkupGrid id="books" translation="[80, 184]" itemComponentName="BookCell" itemSize="[206, 374]" itemSpacing="[16, 26]" numColumns="8" numRows="2" focusBitmapBlendColor="0xFFD400FF" vertFocusAnimationStyle="floatingFocus" visible="false" />
     <Label id="foot" translation="[160, 980]" width="1600" font="font:SmallestSystemFont" color="0x9FB2C6FF" />
   </children>
 </component>

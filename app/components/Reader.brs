@@ -26,6 +26,9 @@ sub init()
 
     m.serverList.observeField("itemSelected", "onServer")
     m.bookList.observeField("itemSelected", "onBook")
+    m.bookList.observeField("itemFocused", "onNear")
+    m.covers = CreateObject("roSGNode", "CoverTask")
+    m.covers.observeField("said", "onCover")
     m.link = CreateObject("roSGNode", "LinkTask")
     m.link.observeField("said", "onSaid")
     m.link.control = "RUN"
@@ -258,31 +261,67 @@ sub opened(said as object)
     m.title.text = shownName(said.server)
     m.note.text = m.books.Count().ToStr() + " books"
     m.foot.text = "OK opens     Back the servers"
-    titles = []
+    content = CreateObject("roSGNode", "ContentNode")
+    nodes = []
     for each b in m.books
-        titles.Push(bookLine(b))
+        node = CreateObject("roSGNode", "ContentNode")
+        node.title = b.title
+        node.shortDescriptionLine1 = bookLine(b)
+        nodes.Push(node)
     end for
-    fill(m.bookList, titles)
+    content.appendChildren(nodes)
+    m.bookList.content = content
+    m.covers.near = 0
+    m.covers.list = m.covers.list + 1
+    m.covers.books = m.books
+    if m.covers.state <> "run" then m.covers.control = "RUN"
     m.serverList.visible = false
+    heading(80, 48, 116, 986)
     m.bookList.visible = true
     m.bookList.setFocus(true)
 end sub
 
-' A book's row: its name, what it is, and where it was left.
+' Where the three lines stand: from the left, and each from the top (the shelf needs the room).
+sub heading(left as integer, title as integer, note as integer, foot as integer)
+    m.title.translation = [left, title]
+    m.note.translation = [left, note]
+    m.foot.translation = [left, foot]
+end sub
+
+' The line under a book's title: where it was left, else what it is.
 function bookLine(b as object) as string
-    kind = "Audiobook"
-    if b.kind = "epub" then kind = "Book"
-    line = b.title + "   -   " + kind + ", " + Int(b.size / 1048576).ToStr() + " MB"
-    if m.manyLibraries and b.libraryName <> "" then line += "   -   " + b.libraryName
     if b.place <> invalid
-        if b.kind = "epub"
-            line += "   -   chapter " + (b.place.n + 1).ToStr()
-        else
-            line += "   -   at " + clockWords(b.place.t)
-        end if
+        if b.kind = "epub" then return "Chapter " + (b.place.n + 1).ToStr()
+        return "At " + clockWords(b.place.t)
     end if
-    return line
+    if b.kind = "epub" then return "Book"
+    return "Audiobook"
 end function
+
+' The book chosen, in words, over the shelf; the covers of its row and the next go first.
+sub onNear()
+    at = m.bookList.itemFocused
+    if at < 0 or at >= m.books.Count() then return
+    m.covers.near = Int(at / 8) * 8
+    b = m.books[at]
+    line = b.title
+    if textOf(b.author) <> "" then line += "  -  " + b.author
+    if m.manyLibraries and b.libraryName <> "" then line += "  -  " + b.libraryName
+    m.note.text = line + "  -  " + Int(b.size / 1048576).ToStr() + " MB  -  " + (at + 1).ToStr() + " of " + m.books.Count().ToStr()
+end sub
+
+' A cover, and the book's own title and author.
+sub onCover()
+    said = m.covers.said
+    if said.list <> m.covers.list or said.i >= m.books.Count() then return
+    b = m.books[said.i]
+    if said.title <> "" then b.title = said.title
+    b.author = said.author
+    node = m.bookList.content.getChild(said.i)
+    if node.title <> b.title then node.title = b.title
+    if said.file <> "" then node.hdPosterUrl = said.file
+    if m.bookList.itemFocused = said.i then onNear()
+end sub
 
 ' ------------------------------------------------- the box, the player, the test
 
@@ -313,6 +352,7 @@ end sub
 sub onBook()
     book = m.books[m.bookList.itemSelected]
     if book = invalid then return
+    m.covers.hold = true
     ' (an audiobook's player, or an .epub's page: they have the same fields)
     name = "Player"
     if book.kind = "epub" then name = "BookPage"
@@ -351,7 +391,7 @@ sub onPlace()
             else
                 b.place = place
             end if
-            m.bookList.content.getChild(i).title = bookLine(b)
+            m.bookList.content.getChild(i).shortDescriptionLine1 = bookLine(b)
         end if
     end for
 end sub
@@ -367,6 +407,7 @@ sub closePlayer()
     m.player.leave = true
     m.top.removeChild(m.player)
     m.player = invalid
+    m.covers.hold = false
     m.bookList.setFocus(true)
 end sub
 
@@ -397,6 +438,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             m.place = "servers"
             m.looking = ""
             m.bookList.visible = false
+            heading(160, 90, 166, 980)
             m.serverList.visible = true
             m.serverList.setFocus(true)
             showServers()

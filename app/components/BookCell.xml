@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A book on the shelf: its cover, or a plain one with its name; its title; where it was left.
+     The plain one stays behind a cover of another shape (an audiobook's is square). -->
+<component name="BookCell" extends="Group">
+  <interface>
+    <!-- The book's node: title, shortDescriptionLine1 its line, hdPosterUrl its cover. -->
+    <field id="itemContent" type="node" onChange="onContent" />
+    <!-- The cell's size, given by the grid. -->
+    <field id="width" type="float" />
+    <field id="height" type="float" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/BookCell.brs" />
+  <children>
+    <Rectangle id="plain" width="206" height="309" color="0x2F4A6BFF" />
+    <Label id="name" translation="[14, 20]" width="178" height="270" wrap="true" vertAlign="center" horizAlign="center" color="0xFFFFFFFF" />
+    <Poster id="cover" width="206" height="309" loadDisplayMode="scaleToFit" loadWidth="206" loadHeight="309" />
+    <Label id="title" translation="[2, 316]" width="202" color="0xFFFFFFFF" />
+    <Label id="line" translation="[2, 345]" width="202" color="0x9FB2C6FF" />
+  </children>
+</component>

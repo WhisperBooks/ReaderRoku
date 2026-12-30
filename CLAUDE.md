@@ -25,10 +25,11 @@ repository). Zip 01 was a test, and it said yes (notes/Roku.md, SEEN).
 - A token or a pairing's numbers are never logged, nor a /slice address (it holds a proof);
   Roku's own error texts go through safeWhy / safeText first.
 - THE LINK is link 3 and nothing older (Epubunum's notes/Link-protocol.md, Link-libraries.md):
-  source/link.brs and pairs.brs are ReaderTizen's Link.ts in BrightScript. A token is LinkTask's
-  and BookTask's alone.
+  source/link.brs and pairs.brs are ReaderTizen's Link.ts in BrightScript. A token is LinkTask's,
+  BookTask's and CoverTask's alone.
 - NO CALL ON THE RENDER THREAD: calls are LinkTask's, one after another; the finding is
-  FindTask's; a book's bytes, its unpacking and its pages are BookTask's.
+  FindTask's; a book's bytes, its unpacking and its pages are BookTask's,
+  its cover and its tags CoverTask's. A file in tmp: has its task's name in its own.
 - WHAT MUST GO ON BEHIND ROKU'S SCREENSAVER is in a task: the render thread stands still there.
 - A LONG TEXT IS NEVER WALKED CHARACTER BY CHARACTER, nor by MatchAll: Split and Instr, piece by piece.
 - "*" IS ROKU'S once there is a sound: nothing of ours is on it in a book.
@@ -134,4 +135,24 @@ sound.brs, link.brs, pairs.brs, times.brs, manifest, README.md, notes/Roku.md. N
 - SEEN HERE (the simulator, its sound a stand-in): places over a restart, the join, the end, a server
   silent twice.
 
-Last number used: 08
+Zip 09 (on top of 08, c8d3ba9): COVERS, AND THE PLACE EVERY 15 SECONDS. New: components/BookCell,
+components/CoverTask, source/mp4.brs. Changed: Reader, BookPage, Player (.brs, .xml), sound.brs, epub.brs,
+zip.brs, manifest, README.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-30, of 1.0.8: "Leaving book via home returned to same place as exit via back even
+  though I let it play a little more." Home ends the app with no word to it, and the place was kept each
+  minute: each 15 s now, and at each jump. 19:38 "next".
+- THE SHELF: Epubunum's ui-design-1.md 3 - 8 columns, 2 : 3, 16 apart, the chosen one's frame FFD400.
+- A COVER: .epub - the item marked cover-image, the one the meta "cover" names, a picture called so;
+  .m4b - covr, found by its boxes' heads (59 KB read for a cover of 58 KB, its index at either end). What it is
+  is told by its first bytes. Kept in cachefs:/covers with the book's own title and author, the key library,
+  path and size. A call that failed is not kept as "no cover".
+- THE START IN THE MIDDLE: the place is given with the sound (playStart), in silence until it is seen to
+  be taken. Roku's papers do not promise it: passed over once, the sound is sent there as before, and
+  playStart is not tried again in that run.
+- SEEN HERE (the simulator, bookmanagerd 86, 23 made books): the covers' ways, their order, held while a book is
+  open, kept (23 in 1.8 s); the app ended right after a jump and on from there; both ways of the start against
+  a stand-in. NOT SEEN: Roku's own drawing of a square cover (the simulator pulls it to 2 : 3), cachefs after
+  a restart (the simulator's is empty then), playStart.
+- The simulator writes "video" for the bytes of anything that begins like an .mp4: changed there for the test.
+
+Last number used: 09

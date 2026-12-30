@@ -137,7 +137,7 @@ sub toChapter(n as integer, clip as integer)
     end if
 end sub
 
-' Each minute, at a new chapter, and when the sound stops: where the book is.
+' Each 15 s (Home ends the app with no word: seen, zip 08), at a jump, a new chapter, and when the sound stops: where the book is.
 sub onKeep()
     if m.n < 0 or m.pageAt < 0 then return
     clip = m.clip
@@ -504,7 +504,9 @@ end sub
 
 ' The keys rest.
 sub onSettle()
-    if m.clip >= 0 then playFrom(m.clip)
+    if m.clip < 0 then return
+    playFrom(m.clip)
+    onKeep()
 end sub
 
 ' A sentence or a paragraph on or back: `places` says which each clip is in.

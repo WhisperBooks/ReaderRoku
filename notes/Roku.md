@@ -66,10 +66,26 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
 - The player reads a sound's INDEX before anything: of 517 MB, 6 MB at its end - about 3 s of every start.
 - A PicoPanel sent 1.1 MB/s to it. A session unused for ten minutes is gone, as the link says.
 
-## TO SEE, by zip 08
+## SEEN, by zip 08 (2026-12-30, evening)
 
-1. "page: the sound goes on, N s before the chapter's first word" and no silence there.
-2. "on from": a book and an audiobook, after Back, after Home, after an install.
-3. An audiobook left behind the screensaver: its place.
-4. "greeted - no answer": whether the silence after an install falls there now.
-5. A paused book, moved by the arrows: does it stay paused.
+- THE PLACE is there after Back, after Home and after an install; the pairing too. Home ends the app at
+  once: what was not kept by then is lost (up to a minute; zip 09: 15 s).
+- An audiobook behind the screensaver for 15 minutes, Home, a start: its exact place.
+- THE JOIN of two chapters: the sound goes on, 2.5 - 2.9 s before the next one's first word - the
+  recording's own silence.
+- On from 25:01 of a nine hour file: first sound after 6.0 s; from its beginning 2.6 s.
+
+## Read for zip 09
+
+- Audio node: `mute`. Content's PlayStart: not promised for a sound; on Roku's forum for a film some
+  found it to do nothing.
+- MarkupGrid (itemComponentName, itemContent). Poster: loadDisplayMode with loadWidth and loadHeight makes
+  a picture small as it is loaded.
+
+## TO SEE, by zip 09
+
+1. "covers: N books - .. kept, .. taken out": how long; and at the second start: all kept?
+2. A square cover: whole, not pulled.
+3. "sound: at .. at once", or "Roku passes over a place given with a sound". The first sound's time.
+4. Moving along the shelf while covers come.
+5. Home after a jump, and after 20 s: the place.

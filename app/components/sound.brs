@@ -31,9 +31,18 @@ sub soundPlay(url as string, format as string, at as double)
     m.seeking = 0
     m.again = 0
     m.base = at
+    ' ITS PLACE GIVEN WITH IT, in silence until it is known that it was taken (zip 09: begun at
+    ' its beginning and sent on, a nine hour file was loaded twice - 6 s for 2.6)
+    ' - Roku's papers do not promise it for a sound: where it was passed over once, not again
+    given = at > 0.5 and m.global.noPlayStart <> true
+    m.audio.mute = given
+    if given
+        content.playStart = at
+        m.goal = at
+    end if
     m.audio.content = content
     m.audio.control = "play"
-    if at > 0.5 then soundTo(at)
+    if at > 0.5 and not given then soundTo(at)
 end sub
 
 ' To another place (s) of the same sound.
@@ -44,6 +53,7 @@ sub soundTo(at as double)
     m.seeking = 1
     m.sound = false
     ' (one that stands goes on standing: whoever has this file may say so)
+    m.audio.mute = false
     m.audio.autoplayAfterSeek = not (m.stands = true)
     m.audio.seek = at
 end sub
@@ -93,12 +103,21 @@ sub onSoundPosition()
     if place <= 0 and not m.sound then return
     if m.goal >= 0
         ' (a start in the middle that the player passed over)
-        if m.again < 1 and place < m.goal - 5
+        near = 5
+        if m.audio.mute then near = 1.5
+        if m.again < 1 and place < m.goal - near
             m.again++
-            print "sound: it began at "; clockWords(place); ", sent to "; clockWords(m.goal); " again"
+            print "sound: it began at "; clockWords(place); ", sent to "; clockWords(m.goal)
+            if m.audio.mute
+                print "sound: Roku passes over a place given with a sound; sent there from now on"
+                if m.global.noPlayStart = invalid then m.global.addField("noPlayStart", "boolean", false)
+                m.global.noPlayStart = true
+            end if
             soundTo(m.goal)
+            m.audio.mute = true
             return
         end if
+        if m.audio.mute then print "sound: at "; clockWords(place); " at once"
         m.goal = -1.0
     end if
     if not m.sound and m.audio.state <> "playing" then return
@@ -106,6 +125,7 @@ sub onSoundPosition()
         m.first = false
         print "sound: FIRST SOUND after "; m.asked.TotalMilliseconds(); " ms, at "; clockWords(place); " of "; clockWords(m.audio.duration); ", "; m.audio.audioFormat
     end if
+    if m.audio.mute then m.audio.mute = false
     m.sound = true
     m.base = place
     m.clock.Mark()
