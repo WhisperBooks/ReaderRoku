@@ -1,5 +1,5 @@
-' The reader's screen: which servers there are, pairing with one, its audiobooks, one of
-' them played. What the servers are asked is LinkTask's, who they are FindTask's.
+' The reader's screen: which servers there are, pairing with one, its books, one of
+' them open. What the servers are asked is LinkTask's, who they are FindTask's.
 
 ' The tasks begun; the servers paired are asked for when LinkTask is ready.
 sub init()
@@ -167,7 +167,7 @@ end sub
 
 ' A paired server's books asked for.
 sub openServer(server as object)
-    m.busy = "Asking " + shownName(server) + " for its audiobooks"
+    m.busy = "Asking " + shownName(server) + " for its books"
     m.link.ask = { what: "open", server: server }
     showServers()
 end sub
@@ -213,12 +213,18 @@ sub onSaid()
     else if what = "open"
         opened(said)
     else if what = "slice"
-        if m.player <> invalid
+        ' (an answer to a book left meanwhile is nobody's)
+        if m.player <> invalid and said.book.path = m.player.book.path
             if said.why = ""
                 m.player.url = said.url
             else
                 m.player.words = "No sound: " + said.why
             end if
+        end if
+    else if what = "waiting"
+        if m.busy <> ""
+            m.busy = shownName(said.server) + " does not answer yet - asking again"
+            showServers()
         end if
     else if what = "forget"
         if m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = false
@@ -226,13 +232,13 @@ sub onSaid()
     end if
 end sub
 
-' A server's audiobooks are here, or why not.
+' A server's books are here, or why not.
 sub opened(said as object)
     m.busy = ""
     if said.why = "" and m.servers[said.server.id] <> invalid then m.servers[said.server.id].here = true
     if said.why <> "" or said.books.Count() = 0
         why = said.why
-        if why = "" then why = "it has no .m4b or .m4a audiobook"
+        if why = "" then why = "it has no .epub, .m4b or .m4a book"
         if why.StartsWith("not paired") and m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = false
         m.looking = shownName(said.server) + ": " + why
         showServers()
@@ -243,14 +249,16 @@ sub opened(said as object)
     for each b in m.books
         b.where = shownName(said.server)
         if b.libraryName <> "" then b.where += " - " + b.libraryName
-        line = b.title + "   -   " + Int(b.size / 1048576).ToStr() + " MB"
+        kind = "Audiobook"
+        if b.kind = "epub" then kind = "Book"
+        line = b.title + "   -   " + kind + ", " + Int(b.size / 1048576).ToStr() + " MB"
         if said.libraries > 1 and b.libraryName <> "" then line += "   -   " + b.libraryName
         titles.Push(line)
     end for
     m.place = "books"
     m.title.text = shownName(said.server)
-    m.note.text = m.books.Count().ToStr() + " audiobooks"
-    m.foot.text = "OK play     Back the servers"
+    m.note.text = m.books.Count().ToStr() + " books"
+    m.foot.text = "OK opens     Back the servers"
     fill(m.bookList, titles)
     m.serverList.visible = false
     m.bookList.visible = true
@@ -286,18 +294,20 @@ end sub
 sub onBook()
     book = m.books[m.bookList.itemSelected]
     if book = invalid then return
-    m.player = CreateObject("roSGNode", "Player")
+    ' (an audiobook's player, or an .epub's page: they have the same fields)
+    name = "Player"
+    if book.kind = "epub" then name = "BookPage"
+    m.player = CreateObject("roSGNode", name)
     m.player.observeField("heard", "onHeard")
-    m.player.observeField("again", "onAgain")
-    m.player.book = book
+    m.player.observeField("want", "onWant")
     m.top.appendChild(m.player)
     m.player.setFocus(true)
-    m.link.ask = { what: "slice", book: book, fresh: false }
+    m.player.book = book
 end sub
 
-' The player was refused: the server proved again, another address.
-sub onAgain()
-    if m.player.again > 0 then m.link.ask = { what: "slice", book: m.player.book, fresh: true }
+' It wants an address to stream from.
+sub onWant()
+    if m.player <> invalid then m.link.ask = { what: "slice", book: m.player.book, want: m.player.want }
 end sub
 
 ' The server is told what is heard.

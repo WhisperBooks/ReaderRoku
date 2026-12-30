@@ -88,9 +88,10 @@ function linkTest() as string
     return "the link's /slice vector is not right"
 end function
 
-' One request, waited for. toFile: the body into that file (a long list of books).
+' One request, waited for. toFile: the body into that file (a long list of books); bytes: it
+' stays there, and is no text.
 ' Gives { status (0 = no answer), text, why }.
-function http(method as string, url as string, headers as object, timeoutMs as integer, toFile = "" as string) as object
+function http(method as string, url as string, headers as object, timeoutMs as integer, toFile = "" as string, bytes = false as boolean) as object
     port = CreateObject("roMessagePort")
     t = CreateObject("roUrlTransfer")
     t.SetMessagePort(port)
@@ -115,6 +116,7 @@ function http(method as string, url as string, headers as object, timeoutMs as i
     end if
     status = msg.GetResponseCode()
     if status <= 0 then return { status: 0, text: "", why: safeWhy(msg.GetFailureReason()) }
+    if bytes and status = 200 then return { status: status, text: "", why: "" }
     text = msg.GetString()
     if toFile <> ""
         text = ReadAsciiFile(toFile)

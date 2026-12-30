@@ -26,12 +26,40 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
   screen's timer's longest gap: 39 ms. Eye and ear agreed with the light not moved.
 - The splash goes after 6 ms (splash_min_time=0).
 
-## TO SEE, by zip 02
+## SEEN, by zip 02 (the same box; 2026-12-30, 16:04 - 17:05)
 
-1. Whether announcements are heard ("find: heard"), and how long a look takes.
-2. The hashes ("passed their test"), a pairing, and whether it is there after an install.
-3. An .m4b's FIRST SOUND, a long one's above all (hours; its index may be at the end); 10 s
-   and a minute on; a pause longer than ten minutes, then OK.
-4. Roku's screensaver over a book that plays, and whether the sound goes on.
-5. Whether the stick stays up on the TV's USB port while it streams.
-6. bookpanel's and PicoPanel's screens: the book, "Roku Streaming Stick Plus" or how it calls itself.
+- UDP broadcasts come in: five servers heard, all at the second start without a look. A look at
+  253 addresses: 11.4 s. The hashes are right.
+- The pairing is there after a restart of the app.
+- /books of 145 files (40313 characters) by way of a file: 0.2 - 0.6 s with the rest.
+- An .m4b of 568 MB, 10 h 25 min, whole through one /slice of a PicoPanel (120): first sound after 2.9
+  and 3.9 s. A jump of any length: 0.8 - 1.3 s. A pause of 10 minutes, then OK: 0.13 s.
+- ROKU'S SCREENSAVER comes 10 minutes after the last key; the sound goes on. The app's 5 minute line
+  did not come meanwhile, and came when a key woke the screen: the render thread stands still (a
+  third party's word too, on Roku's forum: tasks go on).
+- 43 minutes on the TV's USB port. A PicoPanel shows it as "Roku Streaming Stick Plus".
+- The console (8085) takes one connection.
+
+## Read for zip 03 (2026-12-30)
+
+- ifUrlTransfer: EnableEncodings - gzip answers unpacked. roStreamSocket: Listen, Accept, Receive, Send.
+- ifRegex.MatchAll; ifByteArray.ReadFile / WriteFile / AppendFile by parts. No unpacking of a ZIP found.
+- Audio node: autoplayAfterSeek. Video node: disableScreenSaver, said on the forum to work with no
+  film in it. roAppManager's UpdateLastKeyPressTime is refused by Roku's store check (the forum).
+
+## SEEN, by zip 03 (2026-12-30, 17:31 - 17:40; a read-along of 27 chapters, 493 MB of sound)
+
+- ROKU UNPACKS OUR OWN GZIP ANSWER into a file (way 1): 26 KB to 519 KB in 13 ms, loopback and all.
+- Directory 0.2 s, package 0.1 s. 3091 words made in 0.18 s; 18 pages laid out in 0.3 s; at another
+  size, 28 pages in 0.37 s. A page of 200 words drawn in 29 ms.
+- roRegex.MatchAll IS NOT FOR LONG TEXTS: 2576 matches in 519 KB, 9.1 s.
+- The sound from the middle of a 9 hour file: 2.9 s, 7.8 s with other calls to the server at once.
+- "*" never comes to the app once a sound was asked for, paused or not: Roku's panel opens.
+
+## TO SEE, by zip 05
+
+1. "THE FIRST PAGE after": about a second, if the clips take what is expected.
+2. The light and the voice from one chapter into the next.
+3. The screensaver away while words are lit (more than 10 minutes without a key).
+4. An audiobook behind the screensaver: does the server's screen still show it?
+5. A paused book, moved by the arrows: does it stay paused.

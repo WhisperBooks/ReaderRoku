@@ -6,12 +6,11 @@
 const net = require('net');
 const fs = require('fs');
 
-const host = process.argv[2];
-if (!host || !/^[A-Za-z0-9.-]+$/.test(host)) {
-  console.log('npm run log -- ADDRESS     (the Roku\'s, as its developer screen shows it)');
-  process.exit(1);
-}
-const file = fs.createWriteStream('reader.log', {flags: 'a'});
+/** The box's address. */
+let host = '';
+/** Where the log is kept. */
+let file = null;
+/** The line of this program's own said last. */
 let said = '';
 
 /** Says a line of this program's own, once. */
@@ -29,9 +28,16 @@ function connect() {
   socket.on('connect', () => {
     socket.setTimeout(0);
     socket.setKeepAlive(true, 10000);
-    say('connected to ' + host + ' - also written to reader.log. Start ReaderRoku now.');
+    // (said once it is clear that the box did not send us away)
+    setTimeout(() => !socket.destroyed &&
+      say('connected to ' + host + ' - also written to reader.log.'), 700);
   });
   socket.on('data', (bytes) => {
+    if (bytes.toString('latin1').indexOf('Console connection is already in use') >= 0) {
+      say('the Roku gives its log to ONE window, and another has it: close that one (Ctrl+C is not\n' +
+        '      enough for a PowerShell line: close its window). This one goes on trying.');
+      return;
+    }
     process.stdout.write(bytes);
     file.write(bytes);
   });
@@ -40,4 +46,19 @@ function connect() {
   socket.on('close', () => setTimeout(connect, 2000));
 }
 
-connect();
+/** Shows a box's log from now on, until the program ends. */
+exports.watch = (address) => {
+  host = address;
+  file = fs.createWriteStream('reader.log', {flags: 'a'});
+  connect();
+};
+
+if (require.main === module) {
+  // (the address kept by npm run roku, when none is given)
+  const given = process.argv[2] || (fs.existsSync('.roku') ? fs.readFileSync('.roku', 'utf8').trim() : '');
+  if (!/^[A-Za-z0-9.-]+$/.test(given)) {
+    console.log('npm run log -- ADDRESS     (the Roku\'s, as its developer screen shows it)');
+    process.exit(1);
+  }
+  exports.watch(given);
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A menu at the screen's side. It draws and keeps the row chosen; whoever opened it has the keys. -->
+<component name="MenuPanel" extends="Group">
+  <interface>
+    <!-- Its title. -->
+    <field id="title" type="string" onChange="show" />
+    <!-- Its rows: { key, text, value }; the one chosen stays so by its key. -->
+    <field id="rows" type="array" onChange="show" />
+    <!-- Set to -1 or 1: the row before, the row after. -->
+    <field id="move" type="integer" alwaysNotify="true" onChange="onMove" />
+    <!-- The key of the row chosen. -->
+    <field id="chosen" type="string" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/MenuPanel.brs" />
+  <children>
+    <Rectangle translation="[1160, 0]" width="760" height="1080" color="0x24425FFF" />
+    <Label id="title" translation="[1220, 90]" width="640" height="110" wrap="true" maxLines="2" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+    <Rectangle id="bar" translation="[1190, 230]" width="700" height="72" color="0xFFBE2EFF" />
+    <Group id="list" />
+    <Label translation="[1220, 984]" width="640" font="font:SmallestSystemFont" color="0x9FB2C6FF" text="OK chooses     Back closes" />
+  </children>
+</component>

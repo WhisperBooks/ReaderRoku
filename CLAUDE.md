@@ -25,9 +25,13 @@ repository). Zip 01 was a test, and it said yes (notes/Roku.md, SEEN).
 - A token or a pairing's numbers are never logged, nor a /slice address (it holds a proof);
   Roku's own error texts go through safeWhy / safeText first.
 - THE LINK is link 3 and nothing older (Epubunum's notes/Link-protocol.md, Link-libraries.md):
-  source/link.brs is ReaderTizen's Link.ts in BrightScript. A token is LinkTask's alone.
+  source/link.brs and pairs.brs are ReaderTizen's Link.ts in BrightScript. A token is LinkTask's
+  and BookTask's alone.
 - NO CALL ON THE RENDER THREAD: calls are LinkTask's, one after another; the finding is
-  FindTask's.
+  FindTask's; a book's bytes, its unpacking and its pages are BookTask's.
+- WHAT MUST GO ON BEHIND ROKU'S SCREENSAVER is in a task: the render thread stands still there.
+- A LONG TEXT IS NEVER WALKED CHARACTER BY CHARACTER, nor by MatchAll: Split and Instr, piece by piece.
+- "*" IS ROKU'S once there is a sound: nothing of ours is on it in a book.
 - WHAT A SERVER SAYS IS CHECKED before it is used.
 - ASCII-only sources; a comment on every function. `npm run check` finds no error before
   a delivery.
@@ -43,9 +47,9 @@ holds 47820.
 
 ## Next
 
-1. What zip 02's log says (notes/Roku.md, TO SEE).
-2. An .epub: opened, its text laid out as the test's page, its sound by /slice.
-3. Folders of .mp3; covers; the place kept; the readers' own look (Epubunum's ui-design).
+1. What zip 05's log says (notes/Roku.md, TO SEE).
+2. The place kept in a book; covers; folders of .mp3; pictures.
+3. The readers' own look and menu (Epubunum's ui-design-*.md, reader-menu.md).
 
 Zip 01 (the first): THE TEXT AND THE SOUND. The owner 2026-12-30 15:19 "Roku is functional on
 1080 TV", 15:27 "USB" (powered by the TV's port), 15:42 "install test ran fine", 15:44 "light
@@ -61,4 +65,46 @@ components/Reader, FindTask, LinkTask, CodeBox, Player (.xml, .brs), tools/log.j
   the pairing kept over a start, and forgotten; announcements heard, and a goodbye.
 - TO SEE: all sound (the simulator has none), and UDP on the box.
 
-Last number used: 02
+Zip 03 (on top of 02; the owner 17:11 "next"): A READ-ALONG BOOK. New: source/pairs.brs (the
+pairings and signed calls, out of LinkTask), zip.brs, inflate.brs, epub.brs, times.brs,
+components/BookTask, BookPage (.xml, .brs), sound.brs (the player's sound, out of Player), Gelasio-Bold;
+the other two fonts changed in their names only. Changed: LinkTask, Player, Reader, link.brs,
+manifest, tools/log.js. No package.
+- THE UNPACKING: Roku has none for a ZIP, but unpacks an answer marked gzip: BookTask is its own
+  server on 127.0.0.1 for a moment (zip.brs's head). inflate.brs when that fails.
+- /playing IS SAID AGAIN BY LINKTASK: behind the screensaver the Player's timer stood still.
+- "sound again after 85 ms" of zip 02 was the old place said once more: sound.brs waits now.
+- The screensaver is held off while words are lit (a Video node's disableScreenSaver), not over a
+  page that stands nor an audiobook: mine, he was told (17:06) and said "next".
+- tools/log.js says what "Console connection is already in use" means.
+- SEEN HERE (brs-node 2.7.3, bookmanagerd 86; a stand-in clock for the sound): a made book opened -
+  words and sentences lit, notes, entities, a comment, %20 in a path; the keys; the sizes; chapter
+  after chapter; a chapter of 26,000 words. Its gzip bytes unpacked by Python the same as the ZIP's;
+  inflate.brs the same (MD5). THE SIMULATOR UNPACKS NO GZIP: the way itself is not seen.
+
+Zip 04 (on top of 03; the reader itself is 03's): NO INSTALL ZIP. New: tools/roku.js; changed:
+tools/log.js (used by it), package.json (a script; no package), .gitignore (.roku), manifest, README.md.
+- THE OWNER 2026-12-30 17:30: "Is there some way to avoid the install zip?" - so ONE zip a delivery
+  from here, the repository's.
+- The upload is roku-deploy's, which brighterscript brings with it.
+- SEEN HERE: against a stand-in for the box (digest sign-in): a wrong password, the right one, Enter.
+  NOT SEEN: the box, Windows.
+
+Zip 05 (on top of 04): THE MENU, AND TEN SECONDS LESS. New: components/MenuPanel. Changed: epub.brs,
+pairs.brs, BookPage, Reader, manifest, tools/roku.js, README.md, notes/Roku.md. No package.
+- THE LOG OF 1.0.3 (17:31 - 17:40): a real read-along opened, lit and heard; "unpacked by Roku" (way 1)
+  519 KB in 13 ms; but 2576 clips by MatchAll in 9.1 s of the 10.1 s to the first page. Gone: piece by
+  piece now (that is what took 3091 words in 0.18 s in the same log).
+- THE OWNER 17:38 "* brings out an options panel", 17:39 (paused too) "Nope - still panel": it is
+  Roku's. OK opens the menu, as in the other readers: Play / Pause, Text size, the chapters.
+- The next chapter is read only once the sound has been heard for a while: its reading was in the
+  first sound's way (2.9 s and 7.8 s).
+- A server that does not answer is asked three times (a PicoPanel, silent just after an install,
+  17:31 - ReaderTizen's log has the same).
+- 17:42 "save the dev password": in the user's folder.
+- SEEN HERE (the simulator): the menu, its sizes and chapters, pause.
+
+- THIS FILE HAD LOST MOST OF ITS RULES in zips 03 and 04 (an edit of mine cut at the first "Last
+  number used"): whole again.
+
+Last number used: 05

@@ -6,8 +6,8 @@
     <field id="book" type="assocarray" onChange="onBook" />
     <!-- Where it is streamed from ("" = not yet); never logged. -->
     <field id="url" type="string" alwaysNotify="true" onChange="onUrl" />
-    <!-- Set: the player was refused, another address is wanted. -->
-    <field id="again" type="integer" value="0" alwaysNotify="true" />
+    <!-- An address is wanted: { offset, length, type, fresh } - fresh when one was refused. -->
+    <field id="want" type="assocarray" alwaysNotify="true" />
     <!-- What the server is to be told: playing, paused or stopped. -->
     <field id="heard" type="string" alwaysNotify="true" />
     <!-- Words in place of the state (why there is no sound). -->
@@ -15,6 +15,7 @@
     <!-- Set to true: the sound ends, the screen goes. -->
     <field id="leave" type="boolean" value="false" onChange="onLeave" />
   </interface>
+  <script type="text/brightscript" uri="pkg:/components/sound.brs" />
   <script type="text/brightscript" uri="pkg:/components/Player.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="0x1C3454FF" />
@@ -26,7 +27,6 @@
     <Label id="state" translation="[760, 634]" width="1000" horizAlign="right" font="font:MediumSystemFont" color="0xFFBE2EFF" />
     <Label translation="[160, 980]" width="1600" font="font:SmallestSystemFont" color="0x9FB2C6FF" text="OK play / pause     Left Right 10 s     Rewind Fast forward 1 min     Back the books" />
     <Audio id="audio" />
-    <Timer id="beat" duration="30" repeat="true" />
     <Timer id="settle" duration="0.45" />
     <Timer id="second" duration="0.5" repeat="true" />
   </children>

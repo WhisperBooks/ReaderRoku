@@ -5,7 +5,8 @@
   "scripts": {
     "check": "bsc --project bsconfig.json --noEmit true --createPackage false",
     "pack": "bsc --project bsconfig.json",
-    "log": "node tools/log.js"
+    "log": "node tools/log.js",
+    "roku": "node tools/roku.js"
   },
   "devDependencies": {
     "brighterscript": "0.73.10"

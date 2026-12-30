@@ -8,5 +8,6 @@
     <field id="said" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/source/pairs.brs" />
   <script type="text/brightscript" uri="pkg:/components/LinkTask.brs" />
 </component>

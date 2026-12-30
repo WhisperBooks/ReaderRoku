@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Reads an .epub from its server and lays its chapters out as pages. -->
+<component name="BookTask" extends="Task">
+  <interface>
+    <!-- What is asked: { what, ... } - BookTask.brs says each. -->
+    <field id="ask" type="assocarray" alwaysNotify="true" />
+    <!-- What came of it: { what, ... }. -->
+    <field id="said" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/source/pairs.brs" />
+  <script type="text/brightscript" uri="pkg:/source/inflate.brs" />
+  <script type="text/brightscript" uri="pkg:/source/zip.brs" />
+  <script type="text/brightscript" uri="pkg:/source/times.brs" />
+  <script type="text/brightscript" uri="pkg:/source/epub.brs" />
+  <script type="text/brightscript" uri="pkg:/components/BookTask.brs" />
+</component>

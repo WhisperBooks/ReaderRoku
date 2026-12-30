@@ -1,16 +1,21 @@
 # ReaderRoku
 
-epubunum's reader for Roku (first box: Streaming Stick Plus, 3830). SO FAR: it finds the
-servers on the network (bookmanagerd, PicoPanel, BookManager - link 3), pairs with one by
-the six numbers it shows, lists its .m4b and .m4a audiobooks and plays one, streamed. The
-read-along page of zip 01 is still there as a test: a Roku can show one.
+epubunum's reader for Roku (first box: Streaming Stick Plus, 3830). It finds the servers on
+the network (bookmanagerd, PicoPanel, BookManager - link 3), pairs with one by the six
+numbers it shows, and lists its .epub, .m4b and .m4a books. A read-along .epub is shown page
+by page, each word (or sentence, as the book has it) lit as it is heard; an audiobook is
+played. Everything is streamed.
 
-Not yet: .epub books, folders of .mp3 files, covers, the place kept in a book.
+Not yet: folders of .mp3 files, covers, pictures in a book, the place kept in a book, a menu.
 
 ## Build
 
 Node 20 or later. Once: `npm install`. Then:
 
+- `npm run roku -- ADDRESS` - PACKS, INSTALLS AND SHOWS THE LOG; afterwards `npm run roku` alone.
+  It asks for the rokudev password once, and keeps it in your own folder
+  (`.readerroku-password`, plain text; never in the repository). Left running, Enter packs and
+  installs again. Ctrl+C ends it;
 - `npm run check` - the sources looked through by BrighterScript's compiler;
 - `npm run pack` - `build/ReaderRoku.zip`, what the box installs;
 - `npm run log -- ADDRESS` - the box's log, here and in `reader.log`.
@@ -19,9 +24,9 @@ Node 20 or later. Once: `npm install`. Then:
 
 1. Developer mode, once: on the Roku's remote Home x3, Up x2, Right, Left, Right,
    Left, Right. It shows the box's address and asks for a password.
-2. `http://ADDRESS` in a browser, name `rokudev`, that password. Upload
-   `build/ReaderRoku.zip`, Install. The box keeps ONE such app: a new one takes
-   the place of the one before. It starts by itself.
+2. `npm run roku -- ADDRESS`. The box keeps ONE such app: a new one takes the place of
+   the one before. It starts by itself. (By hand: `npm run pack`, then `http://ADDRESS` in a
+   browser, name `rokudev`, that password, `build/ReaderRoku.zip`.)
 
 ## Keys
 
@@ -31,11 +36,20 @@ Node 20 or later. Once: `npm install`. Then:
 | | * twice | the pairing is forgotten |
 | The six numbers | Left, Right / Up, Down | the number / changes it |
 | | OK / Back | pairs / cancels |
-| Books | OK | plays |
-| Player | OK, Play | play, pause |
+| Books | OK | opens |
+| A page | OK | the menu: Play / Pause (chosen: OK twice), Text size, the chapters |
+| | Play / Pause | plays, pauses |
+| | Left, Right | a sentence back, on |
+| | Up, Down | a paragraph back, on |
+| | Rewind, Fast forward | a chapter back, on |
+| | (a chapter without sound) | the arrows turn its pages |
+| An audiobook | OK, Play | play, pause |
 | | Left, Right | 10 s back, on |
 | | Rewind, Fast forward | a minute back, on |
 | Anywhere | Back | one step back; from the servers: leaves |
 
-The text test has its own keys on its screen. Its font is Gelasio, under the SIL Open
-Font License (app/fonts/OFL.txt).
+While a book is open * is Roku's own: it opens Roku's panel, not the reader's.
+
+The text test of zip 01 has its own keys on its screen. The font is Gelasio (each file under
+a family name of its own, so that Roku tells them apart), under the SIL Open Font License
+(app/fonts/OFL.txt).

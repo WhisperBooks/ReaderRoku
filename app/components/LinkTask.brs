@@ -4,8 +4,9 @@
 '   known                        -> { servers }: those paired
 '   pair { server }              -> { server, why }: "" = it shows a code now
 '   confirm { server, code }     -> { server, why }: "" = paired
-'   open { server }              -> { server, why, books }: its audiobooks
-'   slice { book, fresh }        -> { book, why, url }: where the player streams it from
+'   open { server }              -> { server, why, books }: its audiobooks and .epub books
+'   slice { book, want }         -> { book, why, url, want }: where the player streams it from;
+'                                   want: { offset, length, type, fresh }
 '   playing { book, state }      -> nothing: the server is told what is heard
 '   forget { server }            -> { server }: the pairing dropped here
 
@@ -17,53 +18,22 @@ end sub
 sub work()
     port = CreateObject("roMessagePort")
     m.top.observeField("ask", port)
-    m.name = CreateObject("roDeviceInfo").GetModelDisplayName()
-    m.pairs = {}
-    m.sessions = {}
     m.tookPlaying = {}
     m.noPlaying = {}
-    m.kept = CreateObject("roRegistrySection", "link")
-    load()
+    ' what is heard now, said again every 30 s FROM HERE: behind Roku's screensaver the
+    ' screen's own thread stands still and this one goes on
+    m.now = invalid
+    m.beat = CreateObject("roTimespan")
+    pairsBegin()
     wrong = linkTest()
     if wrong = "" then wrong = "passed their test"
     print "link: the hashes - "; wrong; "; "; m.pairs.Count(); " server(s) paired"
     m.top.said = { what: "ready" }
     while true
-        msg = Wait(0, port)
+        msg = Wait(1000, port)
         if Type(msg) = "roSGNodeEvent" then doAsked(msg.GetData())
+        if m.now <> invalid and m.beat.TotalMilliseconds() >= 30000 then tellPlaying(m.now.book, m.now.state)
     end while
-end sub
-
-' What was kept, read and checked; an id made for this reader the first time.
-sub load()
-    m.id = ""
-    if m.kept.Exists("id") then m.id = m.kept.Read("id")
-    if not isId(m.id)
-        m.id = LCase(CreateObject("roDeviceInfo").GetRandomUUID())
-        m.kept.Write("id", m.id)
-        m.kept.Flush()
-        print "link: a new id made for this reader"
-    end if
-    if m.kept.Exists("servers")
-        list = ParseJson(m.kept.Read("servers"))
-        if Type(list) = "roArray"
-            for each s in list
-                if Type(s) = "roAssociativeArray" and isId(s.id) and isHex(s.token, 16, 64)
-                    m.pairs[s.id] = { id: s.id, token: s.token, host: textOf(s.host), port: Int(numberOf(s.port)), name: tidy(s.name), nick: tidy(s.nick) }
-                end if
-            end for
-        end if
-    end if
-end sub
-
-' The pairings written.
-sub keep()
-    list = []
-    for each id in m.pairs
-        list.Push(m.pairs[id])
-    end for
-    m.kept.Write("servers", FormatJson(list))
-    if not m.kept.Flush() then print "link: the pairings could NOT be kept"
 end sub
 
 ' One thing asked.
@@ -83,7 +53,7 @@ sub doAsked(ask as object)
     else if what = "open"
         m.top.said = openServer(ask.server)
     else if what = "slice"
-        m.top.said = slice(ask.book, ask.fresh)
+        m.top.said = slice(ask.book, ask.want)
     else if what = "playing"
         tellPlaying(ask.book, ask.state)
     else if what = "forget"
@@ -124,78 +94,7 @@ function confirm(server as object, code as string) as string
     return why
 end function
 
-' 12a: the server proves our pairing at an address before anything else is sent there.
-' "" = proved, and it gave a session.
-function prove(pair as object, host as string, port as integer) as string
-    nonce = newNonce()
-    where = host + ":" + port.ToStr()
-    m.sessions.Delete(pair.id)
-    got = http("GET", "http://" + where + "/info?client=" + m.id + "&nonce=" + nonce, {}, 5000)
-    if got.status <> 200 then return failure(got)
-    info = infoOf(jsonOf(got))
-    if info = invalid then return "no server of ours answers there"
-    if info.id <> pair.id then return "another server answers there"
-    if info.link < 3 then return "it needs updating (link " + info.link.ToStr() + ")"
-    if not info.paired or info.proof = ""
-        m.pairs.Delete(pair.id)
-        keep()
-        return "not paired - it ended our pairing"
-    end if
-    if info.proof <> hmacHex(pair.token, "link2 server " + info.id + " " + m.id + " " + nonce + " " + where) or info.session = "" then return "it did not prove our pairing"
-    m.sessions[pair.id] = info.session
-    if pair.host <> host or pair.port <> port or pair.name <> info.name or pair.nick <> info.nick
-        pair.host = host
-        pair.port = port
-        pair.name = info.name
-        pair.nick = info.nick
-        keep()
-    end if
-    print "link: "; shownName(pair); " proved our pairing, "; info.version
-    return ""
-end function
-
-' The pairing proved where the server was found, else where it was last.
-function proveAnywhere(server as object) as string
-    pair = m.pairs[server.id]
-    if pair = invalid then return "not paired"
-    why = "no address of it is known"
-    if server.host <> invalid and server.host <> "" then why = prove(pair, server.host, server.port)
-    if why <> "" and m.pairs[server.id] <> invalid and pair.host <> "" and pair.host <> server.host then why = prove(pair, pair.host, pair.port)
-    return why
-end function
-
-' A signed call (12b); "session gone" proves again and calls once more.
-function call(pair as object, method as string, path as string, query as object, timeoutMs as integer, toFile = "" as string) as object
-    raw = path
-    sent = path
-    mark = "?"
-    for each part in query
-        raw += mark + part[0] + "=" + part[1]
-        sent += mark + part[0] + "=" + encode(part[1])
-        mark = "&"
-    end for
-    for attempt = 1 to 2
-        session = m.sessions[pair.id]
-        if session = invalid
-            why = prove(pair, pair.host, pair.port)
-            if why <> "" then return { status: 0, text: "", why: why }
-            session = m.sessions[pair.id]
-        end if
-        nonce = newNonce()
-        got = http(method, "http://" + pair.host + ":" + pair.port.ToStr() + sent, {
-            "X-Link-Id": m.id
-            "X-Link-Session": session
-            "X-Link-Nonce": nonce
-            "X-Link-Proof": hmacHex(pair.token, "link2 call " + session + " " + nonce + " " + method + " " + raw)
-            "X-Link-Client": encode(m.name)
-        }, timeoutMs, toFile)
-        if got.status <> 401 then return got
-        m.sessions.Delete(pair.id)
-    end for
-    return got
-end function
-
-' A server's audiobooks: proved, its libraries asked for, each one's list.
+' A server's books: proved, its libraries asked for, each one's list.
 function openServer(server as object) as object
     said = { what: "open", server: server, why: "", books: [] }
     clock = CreateObject("roTimespan")
@@ -234,8 +133,11 @@ function openServer(server as object) as object
                         size& = numberOf(b.size)
                     end if
                     low = LCase(path)
-                    if (low.EndsWith(".m4b") or low.EndsWith(".m4a")) and size& > 0
-                        said.books.Push({ server: { id: server.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }, library: id, libraryName: tidy(l.name), path: path, title: bookWords(path), size: size& })
+                    kind = ""
+                    if low.EndsWith(".m4b") or low.EndsWith(".m4a") then kind = "sound"
+                    if low.EndsWith(".epub") then kind = "epub"
+                    if kind <> "" and size& > 0
+                        said.books.Push({ kind: kind, server: { id: server.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }, library: id, libraryName: tidy(l.name), path: path, title: bookWords(path), size: size& })
                     else
                         others++
                     end if
@@ -246,7 +148,7 @@ function openServer(server as object) as object
     said.books.SortBy("title", "i")
     said.libraries = libraries
     if said.books.Count() > 0 then said.why = ""
-    print "link: "; shownName(server); " - "; libraries; " libraries, "; said.books.Count(); " audiobooks (.m4b, .m4a), "; others; " other files, in "; clock.TotalMilliseconds(); " ms"
+    print "link: "; shownName(server); " - "; libraries; " libraries, "; said.books.Count(); " books (.epub, .m4b, .m4a), "; others; " other files, in "; clock.TotalMilliseconds(); " ms"
     return said
 end function
 
@@ -265,26 +167,30 @@ function bookWords(path as string) as string
     return tidy(name.Replace("_", " "))
 end function
 
-' Where the player streams a book from: /slice of all of it, signed in the address.
-' fresh: the session is not trusted any more (the player was refused).
-function slice(book as object, fresh as dynamic) as object
-    said = { what: "slice", book: book, why: "", url: "" }
+' Where the player streams a part of a book from: /slice, signed in the address. want.fresh:
+' the session is not trusted any more (the player was refused).
+function slice(book as object, want as object) as object
+    said = { what: "slice", book: book, want: want, why: "", url: "" }
     pair = m.pairs[book.server.id]
     if pair = invalid
         said.why = "not paired"
         return said
     end if
-    if fresh = true or m.sessions[pair.id] = invalid then said.why = proveAnywhere(book.server)
+    if want.fresh = true or m.sessions[pair.id] = invalid then said.why = proveAnywhere(book.server)
     if said.why <> "" then return said
     session = m.sessions[pair.id]
-    size = book.size.ToStr().Trim()
-    said.url = "http://" + pair.host + ":" + pair.port.ToStr() + "/slice?library=" + encode(book.library) + "&path=" + encode(book.path) + "&offset=0&length=" + size + "&type=" + encode("audio/mp4") + "&id=" + m.id + "&session=" + session + "&proof=" + hmacHex(pair.token, sliceText(session, book.library, book.path, "0", size))
+    offset = want.offset.ToStr().Trim()
+    size = want.length.ToStr().Trim()
+    said.url = "http://" + pair.host + ":" + pair.port.ToStr() + "/slice?library=" + encode(book.library) + "&path=" + encode(book.path) + "&offset=" + offset + "&length=" + size + "&type=" + encode(want.type) + "&id=" + m.id + "&session=" + session + "&proof=" + hmacHex(pair.token, sliceText(session, book.library, book.path, offset, size))
     return said
 end function
 
 ' POST /playing: what is heard. Nothing waits for it; a server that does not know the
 ' call is not told again in this run.
 sub tellPlaying(book as object, state as string)
+    m.beat.Mark()
+    m.now = invalid
+    if state <> "stopped" then m.now = { book: book, state: state }
     pair = m.pairs[book.server.id]
     if pair = invalid or m.noPlaying[book.server.id] <> invalid then return
     got = call(pair, "POST", "/playing", [["library", book.library], ["path", book.path], ["state", state]], 4000)
