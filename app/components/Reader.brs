@@ -1,0 +1,367 @@
+' The reader's screen: which servers there are, pairing with one, its audiobooks, one of
+' them played. What the servers are asked is LinkTask's, who they are FindTask's.
+
+' The tasks begun; the servers paired are asked for when LinkTask is ready.
+sub init()
+    m.title = m.top.findNode("title")
+    m.note = m.top.findNode("note")
+    m.serverList = m.top.findNode("servers")
+    m.bookList = m.top.findNode("books")
+    m.foot = m.top.findNode("foot")
+    ' the servers by id: { id, name, nick, host, port, link, version, paired, here }
+    m.servers = {}
+    m.rows = []
+    m.books = []
+    ' where the reader is: servers or books; over it a box, the player or the text test
+    m.place = "servers"
+    m.box = invalid
+    m.player = invalid
+    m.test = invalid
+    m.boxServer = invalid
+    m.busy = ""
+    m.looking = ""
+    m.forgetAt = ""
+
+    m.serverList.observeField("itemSelected", "onServer")
+    m.bookList.observeField("itemSelected", "onBook")
+    m.link = CreateObject("roSGNode", "LinkTask")
+    m.link.observeField("said", "onSaid")
+    m.link.control = "RUN"
+    m.find = CreateObject("roSGNode", "FindTask")
+    m.find.observeField("found", "onFound")
+    m.find.observeField("progress", "onProgress")
+    m.find.control = "RUN"
+    showServers()
+    m.serverList.setFocus(true)
+end sub
+
+' The version, in the foot.
+sub onVersion()
+    showServers()
+end sub
+
+' ------------------------------------------------------------- the servers
+
+' The servers' rows: the paired ones first, then the others, then what can be done.
+sub showServers()
+    if m.place <> "servers" then return
+    m.title.text = "Private libraries"
+    said = m.busy
+    if said = "" then said = m.looking
+    if said = "" then said = "Choose a server. One not paired yet shows a code to set here."
+    m.note.text = said
+    m.foot.text = "ReaderRoku " + m.top.version + "     OK open or pair     * forget a pairing     Back leaves"
+    rows = []
+    titles = []
+    for each wanted in [true, false]
+        part = []
+        for each id in m.servers
+            if m.servers[id].paired = wanted then part.Push(m.servers[id])
+        end for
+        for each s in part
+            s.sorted = LCase(shownName(s))
+        end for
+        part.SortBy("sorted")
+        for each s in part
+            state = "not paired"
+            if s.link < 3
+                state = "needs updating"
+            else if s.paired
+                state = "paired"
+                if not s.here then state = "paired, not heard yet"
+            end if
+            rows.Push({ key: s.id, server: s })
+            titles.Push(shownName(s) + "   -   " + state)
+        end for
+    end for
+    rows.Push({ key: "look" })
+    titles.Push("Look on this network")
+    rows.Push({ key: "test" })
+    titles.Push("The text test of zip 01")
+
+    ' the row chosen stays the row chosen, wherever it goes
+    was = ""
+    at = m.serverList.itemFocused
+    if at >= 0 and at < m.rows.Count() then was = m.rows[at].key
+    ' (the first server found is chosen, while nothing else was)
+    if was = "look" and m.rows[0].key = "look" and rows[0].server <> invalid then was = rows[0].key
+    same = rows.Count() = m.rows.Count() and m.serverList.content <> invalid
+    m.rows = rows
+    if same
+        for i = 0 to titles.Count() - 1
+            m.serverList.content.getChild(i).title = titles[i]
+        end for
+    else
+        fill(m.serverList, titles)
+        for i = 0 to rows.Count() - 1
+            if rows[i].key = was then m.serverList.jumpToItem = i
+        end for
+    end if
+end sub
+
+' A list's rows.
+sub fill(list as object, titles as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    nodes = []
+    for each title in titles
+        node = CreateObject("roSGNode", "ContentNode")
+        node.title = title
+        nodes.Push(node)
+    end for
+    content.appendChildren(nodes)
+    list.content = content
+end sub
+
+' FindTask found a server, or heard its goodbye.
+sub onFound()
+    found = m.find.found
+    was = m.servers[found.id]
+    if found.how = "bye"
+        if was <> invalid then was.here = false
+        showServers()
+        return
+    end if
+    ' (a server at two addresses keeps the first that was found)
+    if was <> invalid and was.here then return
+    paired = false
+    if was <> invalid then paired = was.paired
+    found.paired = paired
+    found.here = true
+    m.servers[found.id] = found
+    showServers()
+end sub
+
+' How the look goes.
+sub onProgress()
+    p = m.find.progress
+    if p.over
+        m.looking = ""
+    else
+        m.looking = "Looking on this network: " + p.done.ToStr() + " of " + p.total.ToStr()
+    end if
+    showServers()
+end sub
+
+' A row of the servers was pressed.
+sub onServer()
+    if m.busy <> "" then return
+    row = m.rows[m.serverList.itemSelected]
+    if row = invalid then return
+    if row.key = "look"
+        m.looking = "Looking on this network"
+        m.find.look = m.find.look + 1
+    else if row.key = "test"
+        openTest()
+        return
+    else if row.server.link < 3
+        m.busy = ""
+        m.looking = shownName(row.server) + " needs updating before this reader can use it."
+    else if row.server.paired
+        openServer(row.server)
+    else
+        m.busy = "Asking " + shownName(row.server) + " for a code"
+        m.link.ask = { what: "pair", server: row.server }
+    end if
+    showServers()
+end sub
+
+' A paired server's books asked for.
+sub openServer(server as object)
+    m.busy = "Asking " + shownName(server) + " for its audiobooks"
+    m.link.ask = { what: "open", server: server }
+    showServers()
+end sub
+
+' ------------------------------------------------------------- the answers
+
+' LinkTask answered.
+sub onSaid()
+    said = m.link.said
+    what = said.what
+    if what = "ready"
+        m.link.ask = { what: "known" }
+    else if what = "known"
+        for each s in said.servers
+            was = m.servers[s.id]
+            if was = invalid
+                s.paired = true
+                s.here = false
+                m.servers[s.id] = s
+            else
+                was.paired = true
+            end if
+        end for
+        if said.servers.Count() = 0 then m.find.look = m.find.look + 1
+        showServers()
+    else if what = "pair"
+        m.busy = ""
+        if said.why = ""
+            openBox(said.server)
+        else
+            m.looking = shownName(said.server) + ": " + said.why
+        end if
+        showServers()
+    else if what = "confirm"
+        if said.why = ""
+            if m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = true
+            closeBox()
+            openServer(said.server)
+        else if m.box <> invalid
+            m.box.hint = ""
+            m.box.hint = "Not paired: " + said.why
+        end if
+    else if what = "open"
+        opened(said)
+    else if what = "slice"
+        if m.player <> invalid
+            if said.why = ""
+                m.player.url = said.url
+            else
+                m.player.words = "No sound: " + said.why
+            end if
+        end if
+    else if what = "forget"
+        if m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = false
+        showServers()
+    end if
+end sub
+
+' A server's audiobooks are here, or why not.
+sub opened(said as object)
+    m.busy = ""
+    if said.why = "" and m.servers[said.server.id] <> invalid then m.servers[said.server.id].here = true
+    if said.why <> "" or said.books.Count() = 0
+        why = said.why
+        if why = "" then why = "it has no .m4b or .m4a audiobook"
+        if why.StartsWith("not paired") and m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = false
+        m.looking = shownName(said.server) + ": " + why
+        showServers()
+        return
+    end if
+    m.books = said.books
+    titles = []
+    for each b in m.books
+        b.where = shownName(said.server)
+        if b.libraryName <> "" then b.where += " - " + b.libraryName
+        line = b.title + "   -   " + Int(b.size / 1048576).ToStr() + " MB"
+        if said.libraries > 1 and b.libraryName <> "" then line += "   -   " + b.libraryName
+        titles.Push(line)
+    end for
+    m.place = "books"
+    m.title.text = shownName(said.server)
+    m.note.text = m.books.Count().ToStr() + " audiobooks"
+    m.foot.text = "OK play     Back the servers"
+    fill(m.bookList, titles)
+    m.serverList.visible = false
+    m.bookList.visible = true
+    m.bookList.setFocus(true)
+end sub
+
+' ------------------------------------------------- the box, the player, the test
+
+' The code's box over the servers.
+sub openBox(server as object)
+    m.boxServer = server
+    m.box = CreateObject("roSGNode", "CodeBox")
+    m.box.name = shownName(server)
+    m.box.observeField("code", "onCode")
+    m.top.appendChild(m.box)
+    m.box.setFocus(true)
+end sub
+
+' Six numbers were set.
+sub onCode()
+    m.link.ask = { what: "confirm", server: m.boxServer, code: m.box.code }
+end sub
+
+' The box closed.
+sub closeBox()
+    if m.box = invalid then return
+    m.top.removeChild(m.box)
+    m.box = invalid
+    m.serverList.setFocus(true)
+end sub
+
+' A book was pressed.
+sub onBook()
+    book = m.books[m.bookList.itemSelected]
+    if book = invalid then return
+    m.player = CreateObject("roSGNode", "Player")
+    m.player.observeField("heard", "onHeard")
+    m.player.observeField("again", "onAgain")
+    m.player.book = book
+    m.top.appendChild(m.player)
+    m.player.setFocus(true)
+    m.link.ask = { what: "slice", book: book, fresh: false }
+end sub
+
+' The player was refused: the server proved again, another address.
+sub onAgain()
+    if m.player.again > 0 then m.link.ask = { what: "slice", book: m.player.book, fresh: true }
+end sub
+
+' The server is told what is heard.
+sub onHeard()
+    m.link.ask = { what: "playing", book: m.player.book, state: m.player.heard }
+end sub
+
+' The player left.
+sub closePlayer()
+    m.player.leave = true
+    m.top.removeChild(m.player)
+    m.player = invalid
+    m.bookList.setFocus(true)
+end sub
+
+' Zip 01's test.
+sub openTest()
+    m.test = CreateObject("roSGNode", "PageTest")
+    m.top.appendChild(m.test)
+    m.test.version = m.top.version
+    m.test.words = m.top.words
+    m.test.setFocus(true)
+end sub
+
+' A key nobody under the focus took.
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back"
+        if m.box <> invalid
+            closeBox()
+            showServers()
+        else if m.player <> invalid
+            closePlayer()
+        else if m.test <> invalid
+            m.test.leave = true
+            m.top.removeChild(m.test)
+            m.test = invalid
+            m.serverList.setFocus(true)
+        else if m.place = "books"
+            m.place = "servers"
+            m.looking = ""
+            m.bookList.visible = false
+            m.serverList.visible = true
+            m.serverList.setFocus(true)
+            showServers()
+        else
+            return false
+        end if
+        return true
+    end if
+    if key = "options" and m.place = "servers" and m.box = invalid and m.test = invalid
+        row = m.rows[m.serverList.itemFocused]
+        if row = invalid or row.server = invalid then return true
+        if not row.server.paired then return true
+        if m.forgetAt = row.key
+            m.forgetAt = ""
+            m.looking = ""
+            m.link.ask = { what: "forget", server: row.server }
+        else
+            m.forgetAt = row.key
+            m.looking = "* once more forgets the pairing with " + shownName(row.server)
+            showServers()
+        end if
+        return true
+    end if
+    return false
+end function

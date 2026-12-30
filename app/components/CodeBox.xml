@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- "Pair with ...": the six numbers a server shows, set by the arrows. -->
+<component name="CodeBox" extends="Group">
+  <interface>
+    <!-- The server's name. -->
+    <field id="name" type="string" onChange="onName" />
+    <!-- A line under the title; set when a try was refused. -->
+    <field id="hint" type="string" onChange="onHint" />
+    <!-- The six numbers, when OK is pressed. -->
+    <field id="code" type="string" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/CodeBox.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x000000B0" />
+    <Rectangle translation="[460, 260]" width="1000" height="560" color="0x24425FFF" />
+    <Label id="title" translation="[520, 300]" width="880" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+    <Label id="line" translation="[520, 380]" width="880" height="100" wrap="true" font="font:SmallSystemFont" color="0xC8D4E0FF" />
+    <Group id="cells" translation="[520, 510]" />
+    <Label translation="[520, 740]" width="880" font="font:SmallestSystemFont" color="0x9FB2C6FF" text="Left Right the number     Up Down change it     OK pair     Back cancel" />
+  </children>
+</component>

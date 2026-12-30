@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Every call to a paired server, one after another; the pairings are its alone. -->
+<component name="LinkTask" extends="Task">
+  <interface>
+    <!-- What is asked: { what, ... } - LinkTask.brs says each. -->
+    <field id="ask" type="assocarray" alwaysNotify="true" />
+    <!-- What came of it: { what, ... }. -->
+    <field id="said" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/components/LinkTask.brs" />
+</component>

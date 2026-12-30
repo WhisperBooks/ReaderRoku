@@ -4,7 +4,8 @@
   "description": "epubunum's reader for Roku",
   "scripts": {
     "check": "bsc --project bsconfig.json --noEmit true --createPackage false",
-    "pack": "bsc --project bsconfig.json"
+    "pack": "bsc --project bsconfig.json",
+    "log": "node tools/log.js"
   },
   "devDependencies": {
     "brighterscript": "0.73.10"

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Finds the servers: hears their announcements, and looks at every address when told. -->
+<component name="FindTask" extends="Task">
+  <interface>
+    <!-- Set to another number: a look on this network begins. -->
+    <field id="look" type="integer" value="0" />
+    <!-- A server found or gone: { id, name, nick, link, version, host, port, how }. -->
+    <field id="found" type="assocarray" alwaysNotify="true" />
+    <!-- How the look goes: { done, total, over }. -->
+    <field id="progress" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/components/FindTask.brs" />
+</component>

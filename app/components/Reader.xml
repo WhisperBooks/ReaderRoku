@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The reader's screen: the servers, a server's audiobooks; the boxes and the player over it. -->
+<component name="Reader" extends="Scene">
+  <interface>
+    <!-- The version. -->
+    <field id="version" type="string" onChange="onVersion" />
+    <!-- The text test's words (PageTest). -->
+    <field id="words" type="array" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/components/Reader.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x1C3454FF" />
+    <Label id="title" translation="[160, 90]" width="1600" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+    <Label id="note" translation="[160, 166]" width="1600" font="font:SmallSystemFont" color="0x9FB2C6FF" />
+    <LabelList id="servers" translation="[160, 240]" itemSize="[1600, 66]" numRows="10" color="0xFFFFFFFF" focusedColor="0x1C3454FF" focusBitmapBlendColor="0xFFBE2EFF" vertFocusAnimationStyle="floatingFocus" />
+    <LabelList id="books" translation="[160, 240]" itemSize="[1600, 66]" numRows="10" color="0xFFFFFFFF" focusedColor="0x1C3454FF" focusBitmapBlendColor="0xFFBE2EFF" vertFocusAnimationStyle="floatingFocus" visible="false" />
+    <Label id="foot" translation="[160, 980]" width="1600" font="font:SmallestSystemFont" color="0x9FB2C6FF" />
+  </children>
+</component>

@@ -13,11 +13,25 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
   tries both nodes, with the file in the app and copied to tmp:.
 - Power: 5 V, 1 A asked for (Roku's setup page).
 
-## TO SEE, by zip 01
+- Calls: roUrlTransfer, in a Task only (a third party's page); an answer's text was once cut
+  at 65536 characters (Roku's forum, old): /books is taken by way of a file in tmp:.
+- UDP: roDatagramSocket (docs/rodatagramsocket). Nothing there says whether broadcasts come in.
 
-1. Which node and file play, and how long to the first sound.
-2. How long 259 words take to be measured, and a page to be drawn.
-3. The light: does it look right; how far the clock is off between two places said; the
-   longest gap of the screen's timer.
-4. How far the light must be moved for eye and ear to agree (Up, Down).
-5. Whether the stick stays up on the TV's USB port.
+## SEEN, by zip 01 (3830X, Roku OS 16.0.4 build 853, 1080p, on the TV's USB port; 2026-12-30)
+
+- 259 words measured: by roFontRegistry 30 - 51 ms, by SimpleLabel or Label 87 - 109 ms, the
+  same widths. Laid out in 55 - 68 ms. A page of 190 words drawn in 21 - 31 ms.
+- The Audio node plays an .m4a inside the app: "playing" after 341 - 507 ms.
+- Between two places said the clock was off by 1 ms on average, 70 ms at most, over 85 s. The
+  screen's timer's longest gap: 39 ms. Eye and ear agreed with the light not moved.
+- The splash goes after 6 ms (splash_min_time=0).
+
+## TO SEE, by zip 02
+
+1. Whether announcements are heard ("find: heard"), and how long a look takes.
+2. The hashes ("passed their test"), a pairing, and whether it is there after an install.
+3. An .m4b's FIRST SOUND, a long one's above all (hours; its index may be at the end); 10 s
+   and a minute on; a pause longer than ten minutes, then OK.
+4. Roku's screensaver over a book that plays, and whether the sound goes on.
+5. Whether the stick stays up on the TV's USB port while it streams.
+6. bookpanel's and PicoPanel's screens: the book, "Roku Streaming Stick Plus" or how it calls itself.

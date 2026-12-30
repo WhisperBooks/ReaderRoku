@@ -27,12 +27,10 @@ sub init()
     ' the light is moved by this many ms (Up: earlier)
     m.shift = 0
 
-    ' which player and file: the next is tried when one gives nothing
+    ' which player and file: the next is tried when one gives nothing (zip 01 had four;
+    ' the first played, 2026-12-30)
     m.ways = [
-        { node: "Audio", url: "pkg:/audio/words.m4a" },
-        { node: "Audio", url: "tmp:/words.m4a" },
-        { node: "Video", url: "pkg:/audio/words.m4a" },
-        { node: "Video", url: "tmp:/words.m4a" }
+        { node: "Audio", url: "pkg:/audio/words.m4a" }
     ]
     m.wayAt = -1
     m.player = invalid
@@ -52,7 +50,7 @@ sub init()
 
     m.tick.observeField("fire", "onTick")
     m.patience.observeField("fire", "onPatience")
-    m.top.setFocus(true)
+    m.top.focusable = true
 end sub
 
 ' The words are here: how text is measured is tried out, the pages laid, the sound begun.
@@ -230,6 +228,13 @@ sub onTick()
     end if
 end sub
 
+' The test is left.
+sub onLeave()
+    m.tick.control = "stop"
+    m.patience.control = "stop"
+    dropPlayer()
+end sub
+
 ' ----------------------------------------------------------------- the sound
 
 ' The next player and file tried; none left: said, and the pages stay.
@@ -383,7 +388,8 @@ end sub
 
 ' The line under the page.
 sub say()
-    way = "SILENT, no sound played -"
+    way = "sound"
+    if m.silent then way = "SILENT, no sound played -"
     if m.wayAt >= 0 and m.wayAt < m.ways.Count() then way = m.ways[m.wayAt].node + " " + Left(m.ways[m.wayAt].url, 5)
     m.status.text = "ReaderRoku " + m.top.version + "     page " + (m.pageAt + 1).ToStr() + " of " + m.pages.Count().ToStr() + ", drawn in " + m.pageTook.ToStr() + " ms     " + way + " " + m.state + " " + Int(m.base).ToStr() + " s     light moved " + m.shift.ToStr() + " ms"
 end sub

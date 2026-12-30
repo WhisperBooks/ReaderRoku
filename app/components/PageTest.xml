@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- The test's one screen: a page of a book, the word that is heard lit. -->
-<component name="PageTest" extends="Scene">
+<!-- Zip 01's test: a page of a book, the word that is heard lit. -->
+<component name="PageTest" extends="Group">
   <interface>
     <!-- The version, for the screen. -->
     <field id="version" type="string" />
     <!-- The words: w the word, t when it is heard (ms), p begins a paragraph, i italic. -->
     <field id="words" type="array" onChange="onWords" />
+    <!-- Set to true: the sound and the light end. -->
+    <field id="leave" type="boolean" value="false" onChange="onLeave" />
   </interface>
   <script type="text/brightscript" uri="pkg:/components/PageTest.brs" />
   <children>

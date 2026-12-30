@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- An audiobook played: its name, where it is, how it does. -->
+<component name="Player" extends="Group">
+  <interface>
+    <!-- The book, as LinkTask's list has it. -->
+    <field id="book" type="assocarray" onChange="onBook" />
+    <!-- Where it is streamed from ("" = not yet); never logged. -->
+    <field id="url" type="string" alwaysNotify="true" onChange="onUrl" />
+    <!-- Set: the player was refused, another address is wanted. -->
+    <field id="again" type="integer" value="0" alwaysNotify="true" />
+    <!-- What the server is to be told: playing, paused or stopped. -->
+    <field id="heard" type="string" alwaysNotify="true" />
+    <!-- Words in place of the state (why there is no sound). -->
+    <field id="words" type="string" onChange="onWords" />
+    <!-- Set to true: the sound ends, the screen goes. -->
+    <field id="leave" type="boolean" value="false" onChange="onLeave" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Player.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x1C3454FF" />
+    <Label id="title" translation="[160, 300]" width="1600" height="180" wrap="true" maxLines="2" vertAlign="bottom" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+    <Label id="from" translation="[160, 500]" width="1600" font="font:SmallSystemFont" color="0x9FB2C6FF" />
+    <Rectangle translation="[160, 600]" width="1600" height="10" color="0x0F2036FF" />
+    <Rectangle id="bar" translation="[160, 600]" width="0" height="10" color="0xFFBE2EFF" />
+    <Label id="time" translation="[160, 634]" width="1000" font="font:MediumSystemFont" color="0xFFFFFFFF" />
+    <Label id="state" translation="[760, 634]" width="1000" horizAlign="right" font="font:MediumSystemFont" color="0xFFBE2EFF" />
+    <Label translation="[160, 980]" width="1600" font="font:SmallestSystemFont" color="0x9FB2C6FF" text="OK play / pause     Left Right 10 s     Rewind Fast forward 1 min     Back the books" />
+    <Audio id="audio" />
+    <Timer id="beat" duration="30" repeat="true" />
+    <Timer id="settle" duration="0.45" />
+    <Timer id="second" duration="0.5" repeat="true" />
+  </children>
+</component>
