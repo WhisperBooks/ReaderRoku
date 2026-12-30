@@ -1,6 +1,38 @@
 ' What an .m4b says of itself: its title, its author, where its cover is (ReaderTizen's
-' AudioFile.ts). Its boxes are gone through by their heads, a few bytes a call: the index of a
-' long one is 6 MB, and its tags are at the end of it. With zip.brs (bookBytes).
+' AudioFile.ts). Its boxes are gone through by their heads: the index of a long one is 6 MB, and its
+' tags are at the end of it. With zip.brs (bookBytes).
+
+' A file looked at here and there: 4 KB are read at a time, for its small boxes lie together
+' (16 bytes a call was 5.7 s for one book, zip 09).
+sub peekBegin(size as longinteger)
+    m.zipRead = 0
+    m.zipWhy = ""
+    m.zipSize = size
+    m.peekHas = invalid
+    m.peekAt = 0
+end sub
+
+' A few bytes of it, as an array of their own; invalid: not had.
+function peek(at as longinteger, length as integer) as object
+    if at < 0 or at + length > m.zipSize then return invalid
+    had = false
+    if m.peekHas <> invalid then had = at >= m.peekAt and at + length <= m.peekAt + m.peekHas.Count()
+    if not had
+        some& = 4096
+        if length > some& then some& = length
+        if some& > m.zipSize - at then some& = m.zipSize - at
+        m.peekHas = bookBytes(at, some&)
+        m.peekAt = at
+        if m.peekHas = invalid then return invalid
+    end if
+    out = CreateObject("roByteArray")
+    ' (counted in plain integers: the simulator's FOR goes wrong with long ones)
+    from% = at - m.peekAt
+    for i = 0 to length - 1
+        out.Push(m.peekHas[from% + i])
+    end for
+    return out
+end function
 
 ' Four bytes, the highest first.
 function u32high(b as object, at as integer) as longinteger
@@ -16,9 +48,9 @@ function boxesOf(from as longinteger, till as longinteger, until as string) as o
     boxes = []
     at& = from
     while at& + 8 <= till and boxes.Count() < 200
-        want& = 16
-        if till - at& < 16 then want& = till - at&
-        b = bookBytes(at&, want&)
+        want = 16
+        if till - at& < 16 then want = till - at&
+        b = peek(at&, want)
         if b = invalid then return boxes
         length& = u32high(b, 0)
         body& = at& + 8
@@ -53,9 +85,7 @@ end function
 ' { title, author, cover: { offset, length } or invalid }.
 function soundTags(size as longinteger) as object
     facts = { title: "", author: "", cover: invalid }
-    m.zipRead = 0
-    m.zipWhy = ""
-    m.zipSize = size
+    peekBegin(size)
     zero& = 0
     moov = boxOf(boxesOf(zero&, size, "moov"), "moov")
     if moov = invalid then return facts
@@ -75,7 +105,7 @@ function soundTags(size as longinteger) as object
                 if tag.t = "covr"
                     facts.cover = { offset: from&, length: length& }
                 else if length& <= 1000
-                    b = bookBytes(from&, length&)
+                    b = peek(from&, length&)
                     if b <> invalid
                         text = tidy(b.ToAsciiString())
                         ' (the album is the book's name where the title is a chapter's)

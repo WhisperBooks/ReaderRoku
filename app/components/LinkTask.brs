@@ -6,8 +6,9 @@
 '   confirm { server, code }     -> { server, why }: "" = paired
 '   open { server }              -> { server, why, books }: its audiobooks and .epub books
 '   slice { book, want }         -> { book, why, url, want }: where the player streams it from;
-'                                   want: { offset, length, type, fresh }
-'   playing { book, state }      -> nothing: the server is told what is heard
+'                                   want: { offset, length, type, fresh }; a book of many files:
+'                                   { from, type, fresh } -> urls, from that file to the last
+'   playing { book, state, path } -> nothing: the server is told what is heard (path: which file)
 '   forget { server }            -> { server }: the pairing dropped here
 '   greet { server }             -> nothing: a paired one that was found is asked for its proof
 '                                   while nothing else is asked, so that a silence passes unseen
@@ -32,7 +33,7 @@ sub work()
     m.place = invalid
     m.placeClock = CreateObject("roTimespan")
     m.settings = CreateObject("roRegistrySection", "settings")
-    pairsBegin()
+    pairsBegin(true)
     loadPlaces()
     wrong = linkTest()
     if wrong = "" then wrong = "passed their test"
@@ -42,8 +43,8 @@ sub work()
         msg = Wait(1000, port)
         if Type(msg) = "roSGNodeEvent" then doAsked(msg.GetData())
         if m.now <> invalid and m.beat.TotalMilliseconds() >= 30000
-            tellPlaying(m.now.book, m.now.state)
             goOnPlace()
+            tellPlaying(m.now.book, m.now.state, m.now.path)
         end if
         if msg = invalid then greetOne()
     end while
@@ -70,7 +71,7 @@ sub doAsked(ask as object)
     else if what = "slice"
         m.top.said = slice(ask.book, ask.want)
     else if what = "playing"
-        tellPlaying(ask.book, ask.state)
+        tellPlaying(ask.book, ask.state, textOf(ask.path))
     else if what = "greet"
         if m.pairs[ask.server.id] <> invalid then m.greets.Push({ server: ask.server, tries: 0 })
     else if what = "place"
@@ -168,6 +169,23 @@ sub goOnPlace()
     if m.now.state <> "playing" or m.place.book.kind <> "sound" then return
     if m.place.book.path <> m.now.book.path or m.placeClock.TotalMilliseconds() < 90000 then return
     t = numberOf(m.place.place.t) + m.placeClock.TotalSeconds()
+    parts = m.place.book.parts
+    if parts <> invalid
+        ' (file after file, each as long as its size says, by the bytes a second of the one that was heard)
+        rate = 0.0
+        if m.place.place.rate <> invalid then rate = m.place.place.rate
+        if rate <= 0 then return
+        n = Int(numberOf(m.place.place.n))
+        while n < parts.Count() - 1
+            if t < parts[n].size / rate then exit while
+            t = t - Int(parts[n].size / rate)
+            n++
+        end while
+        if t >= parts[n].size / rate - 5 then return
+        m.now.path = parts[n].path
+        writePlace(placeKey(m.place.book.library, m.place.book.path), { n: n, t: t })
+        return
+    end if
     if t < numberOf(m.place.place.length) - 5 then writePlace(placeKey(m.place.book.library, m.place.book.path), { t: t })
 end sub
 
@@ -230,6 +248,7 @@ function openServer(server as object) as object
                 said.why = failure(got)
                 print "link: "; shownName(server); " - a library's books: "; said.why
             else
+                files = []
                 print "link: "; shownName(server); " - "; tidy(l.name); " "; o.books.Count(); " files listed, "; Len(got.text); " characters"
                 for each b in o.books
                     size& = 0
@@ -242,42 +261,45 @@ function openServer(server as object) as object
                     kind = ""
                     if low.EndsWith(".m4b") or low.EndsWith(".m4a") then kind = "sound"
                     if low.EndsWith(".epub") then kind = "epub"
-                    if kind <> "" and size& > 0
-                        kept = m.places[placeKey(id, path)]
-                        said.books.Push({ kind: kind, place: kept, server: { id: server.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }, library: id, libraryName: tidy(l.name), path: path, title: bookWords(path), size: size& })
+                    if low.EndsWith(".mp3") and size& > 0
+                        files.Push({ path: path, size: size& })
+                    else if kind <> "" and size& > 0
+                        said.books.Push(listed(pair, id, tidy(l.name), { kind: kind, path: path, title: bookWords(path), size: size&, total: size& }))
                     else
                         others++
                     end if
                 end for
+                if files.Count() > 0
+                    joined = joinParts(files)
+                    for each b in joined
+                        b.kind = "sound"
+                        said.books.Push(listed(pair, id, tidy(l.name), b))
+                    end for
+                    print "link: "; files.Count(); " .mp3 files are "; joined.Count(); " books"
+                end if
             end if
         end if
     end for
     said.books.SortBy("title", "i")
     said.libraries = libraries
     if said.books.Count() > 0 then said.why = ""
-    print "link: "; shownName(server); " - "; libraries; " libraries, "; said.books.Count(); " books (.epub, .m4b, .m4a), "; others; " other files, in "; clock.TotalMilliseconds(); " ms"
+    print "link: "; shownName(server); " - "; libraries; " libraries, "; said.books.Count(); " books (.epub, .m4b, .m4a, .mp3), "; others; " other files, in "; clock.TotalMilliseconds(); " ms"
     return said
 end function
 
-' A book's name from its path: the file's without its ending, a "_" a blank.
-function bookWords(path as string) as string
-    parts = path.Split("/")
-    name = parts[parts.Count() - 1]
-    dot = 0
-    for i = Len(name) to 2 step -1
-        if Mid(name, i, 1) = "."
-            dot = i
-            exit for
-        end if
-    end for
-    if dot > 0 then name = Left(name, dot - 1)
-    return tidy(name.Replace("_", " "))
+' A book with what every one has: its server, its library, its place.
+function listed(pair as object, library as string, libraryName as string, book as object) as object
+    book.server = { id: pair.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }
+    book.library = library
+    book.libraryName = libraryName
+    book.place = m.places[placeKey(library, book.path)]
+    return book
 end function
 
 ' Where the player streams a part of a book from: /slice, signed in the address. want.fresh:
 ' the session is not trusted any more (the player was refused).
 function slice(book as object, want as object) as object
-    said = { what: "slice", book: book, want: want, why: "", url: "" }
+    said = { what: "slice", book: book, want: want, why: "", url: "", urls: [] }
     pair = m.pairs[book.server.id]
     if pair = invalid
         said.why = "not paired"
@@ -285,22 +307,38 @@ function slice(book as object, want as object) as object
     end if
     if want.fresh = true or m.sessions[pair.id] = invalid then said.why = proveAnywhere(book.server)
     if said.why <> "" then return said
-    session = m.sessions[pair.id]
-    offset = want.offset.ToStr().Trim()
-    size = want.length.ToStr().Trim()
-    said.url = "http://" + pair.host + ":" + pair.port.ToStr() + "/slice?library=" + encode(book.library) + "&path=" + encode(book.path) + "&offset=" + offset + "&length=" + size + "&type=" + encode(want.type) + "&id=" + m.id + "&session=" + session + "&proof=" + hmacHex(pair.token, sliceText(session, book.library, book.path, offset, size))
+    if want.from <> invalid and book.parts <> invalid
+        zero& = 0
+        for i = want.from to book.parts.Count() - 1
+            size& = book.parts[i].size
+            said.urls.Push(sliceAddress(pair, book.library, book.parts[i].path, zero&, size&, want.type))
+        end for
+        return said
+    end if
+    offset& = want.offset
+    length& = want.length
+    said.url = sliceAddress(pair, book.library, book.path, offset&, length&, want.type)
     return said
+end function
+
+' One address, good for that part of that file while the session lasts.
+function sliceAddress(pair as object, library as string, path as string, from as longinteger, length as longinteger, kind as string) as string
+    session = m.sessions[pair.id]
+    offset = from.ToStr().Trim()
+    size = length.ToStr().Trim()
+    return "http://" + pair.host + ":" + pair.port.ToStr() + "/slice?library=" + encode(library) + "&path=" + encode(path) + "&offset=" + offset + "&length=" + size + "&type=" + encode(kind) + "&id=" + m.id + "&session=" + session + "&proof=" + hmacHex(pair.token, sliceText(session, library, path, offset, size))
 end function
 
 ' POST /playing: what is heard. Nothing waits for it; a server that does not know the
 ' call is not told again in this run.
-sub tellPlaying(book as object, state as string)
+sub tellPlaying(book as object, state as string, path as string)
     m.beat.Mark()
     m.now = invalid
-    if state <> "stopped" then m.now = { book: book, state: state }
+    if path = "" then path = book.path
+    if state <> "stopped" then m.now = { book: book, state: state, path: path }
     pair = m.pairs[book.server.id]
     if pair = invalid or m.noPlaying[book.server.id] <> invalid then return
-    got = call(pair, "POST", "/playing", [["library", book.library], ["path", book.path], ["state", state]], 4000)
+    got = call(pair, "POST", "/playing", [["library", book.library], ["path", path], ["state", state]], 4000)
     if got.status = 200
         if m.tookPlaying[pair.id] = invalid then print "link: "; shownName(pair); " is told what is heard"
         m.tookPlaying[pair.id] = true

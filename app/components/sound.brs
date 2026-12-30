@@ -1,6 +1,6 @@
 ' The sound as the player and the page have it: one Audio node, and a clock between two of its
-' words about where it is. Whoever has this file has the functions soundChanged(state) and
-' soundPlaced(), told of a change and of a place.
+' words about where it is. Whoever has this file has the functions soundChanged(state),
+' soundPlaced() and soundItem(), told of a change, of a place and of another file of many.
 
 ' The node taken.
 sub soundInit(node as object)
@@ -16,16 +16,34 @@ sub soundInit(node as object)
     m.goal = -1.0
     m.seeking = 0
     m.again = 0
+    ' which of its files is heard, of a sound of many (0: the first it was given)
+    m.item = 0
+    m.many = false
+    m.audio.observeField("contentIndex", "onSoundItem")
     m.audio.notificationInterval = 0.5
     m.audio.observeField("state", "onSoundState")
     m.audio.observeField("position", "onSoundPosition")
 end sub
 
-' An address played from a place (s).
-sub soundPlay(url as string, format as string, at as double)
+' An address played from a place (s); an array of them: one after the other, the place is in the
+' first. ROKU GOES FROM ONE TO THE NEXT BY ITSELF (its playlist): behind its screensaver nothing of
+' ours on this thread would.
+sub soundPlay(url as dynamic, format as string, at as double)
     content = CreateObject("roSGNode", "ContentNode")
-    content.url = url
-    content.streamFormat = format
+    first = content
+    m.many = Type(url) = "roArray"
+    m.item = 0
+    if m.many
+        for each address in url
+            one = content.createChild("ContentNode")
+            one.url = address
+            one.streamFormat = format
+        end for
+        first = content.getChild(0)
+    else
+        content.url = url
+        content.streamFormat = format
+    end if
     m.sound = false
     m.goal = -1.0
     m.seeking = 0
@@ -34,12 +52,15 @@ sub soundPlay(url as string, format as string, at as double)
     ' ITS PLACE GIVEN WITH IT, in silence until it is known that it was taken (zip 09: begun at
     ' its beginning and sent on, a nine hour file was loaded twice - 6 s for 2.6)
     ' - Roku's papers do not promise it for a sound: where it was passed over once, not again
-    given = at > 0.5 and m.global.noPlayStart <> true
+    m.passed = "noPlayStart"
+    if m.many then m.passed = "noListStart"
+    given = at > 0.5 and not m.global.hasField(m.passed)
     m.audio.mute = given
     if given
-        content.playStart = at
+        first.playStart = at
         m.goal = at
     end if
+    if m.audio.contentIsPlaylist <> m.many then m.audio.contentIsPlaylist = m.many
     m.audio.content = content
     m.audio.control = "play"
     if at > 0.5 and not given then soundTo(at)
@@ -68,7 +89,21 @@ end function
 sub soundEnd()
     m.audio.unobserveField("state")
     m.audio.unobserveField("position")
+    m.audio.unobserveField("contentIndex")
     m.audio.control = "stop"
+end sub
+
+' Another file of many is heard.
+sub onSoundItem()
+    n = m.audio.contentIndex
+    if not m.many or n < 0 or n = m.item then return
+    m.item = n
+    ' (from its beginning, until it says a place of its own)
+    m.base = 0.0
+    m.sound = false
+    m.goal = -1.0
+    m.seeking = 0
+    soundItem()
 end sub
 
 ' Its state changed.
@@ -110,8 +145,7 @@ sub onSoundPosition()
             print "sound: it began at "; clockWords(place); ", sent to "; clockWords(m.goal)
             if m.audio.mute
                 print "sound: Roku passes over a place given with a sound; sent there from now on"
-                if m.global.noPlayStart = invalid then m.global.addField("noPlayStart", "boolean", false)
-                m.global.noPlayStart = true
+                if not m.global.hasField(m.passed) then m.global.addField(m.passed, "boolean", false)
             end if
             soundTo(m.goal)
             m.audio.mute = true

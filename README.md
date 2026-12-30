@@ -2,7 +2,7 @@
 
 epubunum's reader for Roku (first box: Streaming Stick Plus, 3830). It finds the servers on
 the network (bookmanagerd, PicoPanel, BookManager - link 3), pairs with one by the six
-numbers it shows, and lists its .epub, .m4b and .m4a books. A read-along .epub is shown page
+numbers it shows, and lists its .epub, .m4b, .m4a and .mp3 books. A read-along .epub is shown page
 by page, each word (or sentence, as the book has it) lit as it is heard and its sentence shaded; an audiobook is
 played. Everything is streamed.
 
@@ -13,7 +13,12 @@ needs the room: it is then taken again. A book without one shows its title.
 Where a book or an audiobook was left is kept on the Roku (the last 60; every 15 seconds and at each
 jump), and shown under its cover; so is the text's size.
 
-Not yet: folders of .mp3 files, pictures in a book.
+The .mp3 files of one folder are one audiobook, a part each, when their names say so: those that
+begin with a number, or differ only in their numbers ("Dune 01.mp3"), or have a number like [01] or 01
+after the words all begin with. Its name is their album's, else the folder's (the one above a "CD 1").
+Any other .mp3 is a book by itself. Roku is given all the parts at once and goes from one to the next.
+
+Not yet: pictures in a book.
 
 ## Build
 
@@ -56,6 +61,7 @@ Node 20 or later. Once: `npm install`. Then:
 | An audiobook | OK, Play | play, pause |
 | | Left, Right | 10 s back, on |
 | | Rewind, Fast forward | a minute back, on |
+| | Up, Down | a book of many files: a part back (first: the beginning of this one), on |
 | Anywhere | Back | one step back; from the servers: leaves |
 
 While a book is open * is Roku's own: it opens Roku's panel, not the reader's.

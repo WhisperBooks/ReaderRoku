@@ -2,13 +2,29 @@
 ' file: LinkTask, and BookTask, which reads a book's bytes. Each has its own session.
 ' Kept in the box's registry, section "link": the reader's id, and the servers.
 
-' What the calls need, made ready.
-sub pairsBegin()
+' What the calls need, made ready. ONE THREAD WRITES THE PAIRINGS, LinkTask (writes): another has
+' them as they were when it read them, and would write a pairing made since away.
+sub pairsBegin(writes = false as boolean)
+    m.writes = writes
     m.name = CreateObject("roDeviceInfo").GetModelDisplayName()
     m.pairs = {}
     m.sessions = {}
     m.kept = CreateObject("roRegistrySection", "link")
     load()
+end sub
+
+' The pairings read anew, for a thread that lives on while LinkTask makes and drops some; the
+' sessions stay with those that are as they were.
+sub pairsAgain()
+    before = m.pairs
+    m.pairs = {}
+    m.kept = CreateObject("roRegistrySection", "link")
+    load()
+    for each id in before
+        same = false
+        if m.pairs[id] <> invalid then same = m.pairs[id].token = before[id].token
+        if not same then m.sessions.Delete(id)
+    end for
 end sub
 
 ' What was kept, read and checked; an id made for this reader the first time.
@@ -33,8 +49,9 @@ sub load()
     end if
 end sub
 
-' The pairings written.
+' The pairings written (LinkTask's alone).
 sub keep()
+    if not m.writes then return
     list = []
     for each id in m.pairs
         list.Push(m.pairs[id])

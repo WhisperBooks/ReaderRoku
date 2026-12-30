@@ -27,6 +27,8 @@ repository). Zip 01 was a test, and it said yes (notes/Roku.md, SEEN).
 - THE LINK is link 3 and nothing older (Epubunum's notes/Link-protocol.md, Link-libraries.md):
   source/link.brs and pairs.brs are ReaderTizen's Link.ts in BrightScript. A token is LinkTask's,
   BookTask's and CoverTask's alone.
+- THE PAIRINGS ARE WRITTEN BY LinkTask ALONE (pairsBegin(true)); a task that lives on reads them anew
+  (pairsAgain) before each list.
 - NO CALL ON THE RENDER THREAD: calls are LinkTask's, one after another; the finding is
   FindTask's; a book's bytes, its unpacking and its pages are BookTask's,
   its cover and its tags CoverTask's. A file in tmp: has its task's name in its own.
@@ -155,4 +157,26 @@ zip.brs, manifest, README.md, notes/Roku.md. No package.
   a restart (the simulator's is empty then), playStart.
 - The simulator writes "video" for the bytes of anything that begins like an .mp4: changed there for the test.
 
-Last number used: 09
+Zip 10 (on top of 09, 31c9f91): FOLDERS OF .mp3, COVERS AFTER A PAIRING. New: source/folders.brs,
+source/id3.brs. Changed: LinkTask, CoverTask, Player, Reader, BookPage, sound.brs, mp4.brs, pairs.brs, manifest,
+README.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-30 20:00 "next"; 19:56 "Covers reload instantly".
+- 20:05 "After pairing with an unpaired library it fetches the books. You have to exit that library and re-enter
+  it in order to get the covers": CoverTask had the pairings as they were at its first list. SEEN HERE on 09: a
+  library paired later in the same run gave no cover ("it did not prove our pairing"), in and out again no better.
+  Read anew at each list now; a server that does not answer is asked again after 15 s, four times. And
+  CoverTask and BookTask could write their old list of pairings over a new one: only LinkTask writes.
+- WHICH .mp3 FILES ARE ONE BOOK: ReaderTizen's Folders.ts, rule for rule (17 names, both the same). The place
+  key is the first file's path; the place { n which file, t }.
+- ONE AFTER THE OTHER BY ROKU'S OWN PLAYLIST (contentIsPlaylist): behind its screensaver the render thread stands
+  still, and nothing of ours would start the next. A jump to another file: a new list from that file on.
+  A file not heard yet has its length from its size, 2 % short. Behind the screensaver LinkTask reckons
+  the file and the place in it the same way.
+- The server is told the file that is heard.
+- TAGS: 4 KB at a time (The Hobbit took 5.7 s, 16 bytes a call). ID3 2.2 to 2.4; no CHAP chapters yet.
+- A book heard to its end was given the place 0:00 again by the 15 s timer: not any more.
+- The simulator: FOR over long integers goes wrong from 99 to 108: plain integers there.
+- SEEN HERE (the simulator, bookmanagerd 86; the playlist a stand-in, files of 20 s): the list, covers, parts, jumps
+  over a file's end and beginning, ended in part 3 and on from there, the book's end. NOT SEEN: Roku's playlist.
+
+Last number used: 10

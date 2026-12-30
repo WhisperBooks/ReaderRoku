@@ -82,10 +82,22 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
 - MarkupGrid (itemComponentName, itemContent). Poster: loadDisplayMode with loadWidth and loadHeight makes
   a picture small as it is loaded.
 
-## TO SEE, by zip 09
+## SEEN, by zip 09 (2026-12-30, 19:52 - 19:55; a PicoPanel 121, ten books)
 
-1. "covers: N books - .. kept, .. taken out": how long; and at the second start: all kept?
-2. A square cover: whole, not pulled.
-3. "sound: at .. at once", or "Roku passes over a place given with a sound". The first sound's time.
-4. Moving along the shelf while covers come.
-5. Home after a jump, and after 20 s: the place.
+- TEN COVERS in 12.5 s the first time, 5.7 s of it one .m4b (16 bytes a call); 0.06 s at the next start: cachefs
+  is there after a restart.
+- playStart IS TAKEN for a sound ("at 25:08 at once"): first sound 5.0 s, 6.0 s before. What is left: the
+  player reads the index at the file's end (7 MB), at three places.
+
+## Read for zip 10
+
+- Audio node: contentIsPlaylist - its content's children are played in sequence; contentIndex says which. Nothing
+  there about the state between two, a gap, or playStart in a playlist.
+
+## TO SEE, by zip 10
+
+1. "player: file N of M begins": does Roku go on by itself; the gap; behind its screensaver too?
+2. A place in the middle of a part: "at once", or "Roku passes over a place given with a sound".
+3. The Hobbit's cover read anew: how long (only where cachefs lost it).
+4. A library paired in the run: its covers at once.
+5. A square cover: whole, not pulled.

@@ -21,10 +21,14 @@ sub work()
     CreateDirectory("cachefs:/covers")
     m.books = []
     m.done = []
+    m.missed = []
+    m.rounds = 0
+    m.left_ = 0
     m.fails = {}
     if m.top.books <> invalid then begin(m.top.books)
     while true
         wait_ = 0
+        if m.missed.Count() > 0 and m.rounds < 4 then wait_ = 15000
         if m.left_ > 0 then wait_ = 1
         if m.left_ > 0 and m.top.hold then wait_ = 500
         msg = Wait(wait_, port)
@@ -32,6 +36,15 @@ sub work()
             begin(msg.GetData())
         else if m.left_ > 0 and not m.top.hold
             nextBook()
+        else if m.left_ = 0 and m.missed.Count() > 0 and not m.top.hold
+            ' those whose server did not answer, once more
+            for each i in m.missed
+                m.done[i] = false
+            end for
+            m.left_ = m.missed.Count()
+            m.missed = []
+            m.fails = {}
+            m.rounds++
         end if
     end while
 end sub
@@ -40,8 +53,13 @@ end sub
 sub begin(books as object)
     m.books = books
     m.list = m.top.list
+    ' (a server may have been paired since: its covers came only at the next start, zip 09)
+    pairsAgain()
+    m.fails = {}
+    m.rounds = 0
     m.done = []
-    for each b in books
+    m.missed = []
+    for i = 1 to books.Count()
         m.done.Push(false)
     end for
     m.left_ = books.Count()
@@ -76,16 +94,30 @@ sub nextBook()
         m.fromKept++
     else
         facts = coverOf(book, key)
-        m.made++
+        if facts = invalid
+            m.missed.Push(at)
+        else
+            m.made++
+        end if
     end if
+    ' ("(Unabridged)" is no part of a name: Epubunum's ui-audio-only.md 6)
+    if facts <> invalid and book.kind = "sound" then facts.title = plainTitle(facts.title)
     if facts <> invalid then m.top.said = { list: m.list, i: at, file: facts.file, title: facts.title, author: facts.author }
-    if m.left_ = 0 then print "covers: "; count; " books - "; m.fromKept; " kept, "; m.made; " taken out of their books, in "; m.clock.TotalMilliseconds(); " ms"
+    if m.left_ = 0 then print "covers: "; count; " books - "; m.fromKept; " kept, "; m.made; " taken out of their books, "; m.missed.Count(); " whose server did not answer, in "; m.clock.TotalMilliseconds(); " ms"
 end sub
 
-' A book's key: another size is another book.
+' An audiobook's name without "(Unabridged)" and its like.
+function plainTitle(title as string) as string
+    return tidy(CreateObject("roRegex", "\s*([(\[](un)?abridged[)\]]|[-:] unabridged)", "i").ReplaceAll(title, ""))
+end function
+
+' A book's key: another size is another book, and a file of many one that has another name.
 function coverKey(book as object) as string
     b = CreateObject("roByteArray")
-    b.FromAsciiString(book.library + "/" + book.path + "/" + book.size.ToStr().Trim())
+    how = ""
+    if book.alone = true then how = "/alone"
+    if book.parts <> invalid then how = "/parts"
+    b.FromAsciiString(book.library + "/" + book.path + "/" + book.size.ToStr().Trim() + how)
     digest = CreateObject("roEVPDigest")
     digest.Setup("md5")
     return digest.Process(b)
@@ -133,6 +165,22 @@ function coverOf(book as object, key as string) as object
                 if package.cover <> "" then had = zipFile(entries, package.cover, coverMost(), part)
             end if
             m.quiet = false
+        end if
+    else if LCase(book.path).EndsWith(".mp3")
+        size& = book.size
+        tags = mp3Tags(size&)
+        ' (the album is the book; a file by itself among others goes by its own title, and one of many
+        ' with no album by its folder's name)
+        facts.title = tags.album
+        if book.parts = invalid and (tags.album = "" or book.alone = true) then facts.title = tags.title
+        facts.author = tags.author
+        if tags.bytes <> invalid
+            had = tags.bytes.WriteFile(part)
+        else if tags.cover <> invalid
+            if tags.cover.length <= coverMost()
+                b = bookBytes(tags.cover.offset, tags.cover.length)
+                if b <> invalid then had = b.WriteFile(part)
+            end if
         end if
     else
         size& = book.size

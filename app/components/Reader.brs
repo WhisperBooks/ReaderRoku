@@ -222,7 +222,9 @@ sub onSaid()
     else if what = "slice"
         ' (an answer to a book left meanwhile is nobody's)
         if m.player <> invalid and said.book.path = m.player.book.path
-            if said.why = ""
+            if said.why = "" and said.urls.Count() > 0
+                m.player.urls = said.urls
+            else if said.why = ""
                 m.player.url = said.url
             else
                 m.player.words = "No sound: " + said.why
@@ -245,7 +247,7 @@ sub opened(said as object)
     if said.why = "" and m.servers[said.server.id] <> invalid then m.servers[said.server.id].here = true
     if said.why <> "" or said.books.Count() = 0
         why = said.why
-        if why = "" then why = "it has no .epub, .m4b or .m4a book"
+        if why = "" then why = "it has no .epub, .m4b, .m4a or .mp3 book"
         if why.StartsWith("not paired") and m.servers[said.server.id] <> invalid then m.servers[said.server.id].paired = false
         m.looking = shownName(said.server) + ": " + why
         showServers()
@@ -292,6 +294,7 @@ end sub
 function bookLine(b as object) as string
     if b.place <> invalid
         if b.kind = "epub" then return "Chapter " + (b.place.n + 1).ToStr()
+        if b.parts <> invalid then return "Part " + (b.place.n + 1).ToStr() + " at " + clockWords(b.place.t)
         return "At " + clockWords(b.place.t)
     end if
     if b.kind = "epub" then return "Book"
@@ -307,7 +310,7 @@ sub onNear()
     line = b.title
     if textOf(b.author) <> "" then line += "  -  " + b.author
     if m.manyLibraries and b.libraryName <> "" then line += "  -  " + b.libraryName
-    m.note.text = line + "  -  " + Int(b.size / 1048576).ToStr() + " MB  -  " + (at + 1).ToStr() + " of " + m.books.Count().ToStr()
+    m.note.text = line + "  -  " + Int(b.total / 1048576).ToStr() + " MB  -  " + (at + 1).ToStr() + " of " + m.books.Count().ToStr()
 end sub
 
 ' A cover, and the book's own title and author.
@@ -376,7 +379,9 @@ end sub
 
 ' The server is told what is heard.
 sub onHeard()
-    m.link.ask = { what: "playing", book: m.player.book, state: m.player.heard }
+    path = ""
+    if m.player.book.kind = "sound" then path = m.player.path
+    m.link.ask = { what: "playing", book: m.player.book, state: m.player.heard, path: path }
 end sub
 
 ' Where the book is: kept, and shown in its row.

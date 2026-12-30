@@ -469,6 +469,10 @@ sub soundOver()
     chapterOver()
 end sub
 
+' (sound.brs: a page's sound is one file)
+sub soundItem()
+end sub
+
 ' It said where it is (sound.brs).
 sub soundPlaced()
     m.tries = 0

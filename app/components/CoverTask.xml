@@ -20,5 +20,6 @@
   <script type="text/brightscript" uri="pkg:/source/times.brs" />
   <script type="text/brightscript" uri="pkg:/source/epub.brs" />
   <script type="text/brightscript" uri="pkg:/source/mp4.brs" />
+  <script type="text/brightscript" uri="pkg:/source/id3.brs" />
   <script type="text/brightscript" uri="pkg:/components/CoverTask.brs" />
 </component>
