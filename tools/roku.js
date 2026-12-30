@@ -94,6 +94,8 @@ async function install(host) {
         password = await askPassword();
       }
       say('installing 1.0.' + version + ' on ' + host);
+      // (each install has a log of its own)
+      log.rotate();
       try {
         // (Roku's upload page, by the library the compiler brings with it)
         await require('roku-deploy').publish({

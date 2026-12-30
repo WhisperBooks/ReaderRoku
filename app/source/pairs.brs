@@ -45,11 +45,11 @@ end sub
 
 ' 12a: the server proves our pairing at an address before anything else is sent there.
 ' "" = proved, and it gave a session.
-function prove(pair as object, host as string, port as integer) as string
+function prove(pair as object, host as string, port as integer, timeoutMs = 5000 as integer) as string
     nonce = newNonce()
     where = host + ":" + port.ToStr()
     m.sessions.Delete(pair.id)
-    got = http("GET", "http://" + where + "/info?client=" + m.id + "&nonce=" + nonce, {}, 5000)
+    got = http("GET", "http://" + where + "/info?client=" + m.id + "&nonce=" + nonce, {}, timeoutMs)
     if got.status <> 200 then return failure(got)
     info = infoOf(jsonOf(got))
     if info = invalid then return "no server of ours answers there"
@@ -81,8 +81,10 @@ function proveAnywhere(server as object) as string
     ' (a PicoPanel is silent for some seconds now and then, and comes back by itself - seen by
     ' ReaderTizen, and here 2026-12-30 17:31: asked three times before it is given up)
     for tries = 1 to 3
-        if server.host <> invalid and server.host <> "" then why = prove(pair, server.host, server.port)
-        if why <> "" and m.pairs[server.id] <> invalid and pair.host <> "" and pair.host <> server.host then why = prove(pair, pair.host, pair.port)
+        ' (2.5 s, 4 s, 5.5 s: one that is there answers in a tenth of a second)
+        patience = 1000 + 1500 * tries
+        if server.host <> invalid and server.host <> "" then why = prove(pair, server.host, server.port, patience)
+        if why <> "" and m.pairs[server.id] <> invalid and pair.host <> "" and pair.host <> server.host then why = prove(pair, pair.host, pair.port, patience)
         if not why.StartsWith("no answer") then return why
         print "link: "; shownName(pair); " - "; why; ", asked "; tries; " time(s)"
         if tries < 3

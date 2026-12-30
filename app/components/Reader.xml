@@ -8,6 +8,7 @@
     <field id="words" type="array" />
   </interface>
   <script type="text/brightscript" uri="pkg:/source/link.brs" />
+  <script type="text/brightscript" uri="pkg:/source/times.brs" />
   <script type="text/brightscript" uri="pkg:/components/Reader.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="0x1C3454FF" />

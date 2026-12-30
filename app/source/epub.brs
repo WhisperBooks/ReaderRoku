@@ -343,7 +343,43 @@ function readWords(text as string, clips as object) as object
     return { words: words, blocks: blocks }
 end function
 
-' For each clip, which sentence and which paragraph it is in: { sentence, paragraph }.
+' Whether a word ends its sentence, with the word after it ("" = none): THE READERS' ONE RULE
+' (Epubunum's notes/sentence-ends.md, ReaderTizen's Sentence.ts). Closing quotes and brackets
+' are passed over; ".", "!" or "?" ends one, but not after an abbreviation or an initial, nor
+' a full stop with a lower-case word after it ("to I.F. to American").
+function endsSentence(word as string, after as string) as boolean
+    if m.shortWords = invalid
+        m.shortWords = { "mr.": 1, "mrs.": 1, "ms.": 1, "dr.": 1, "st.": 1, "jr.": 1, "sr.": 1, "mt.": 1, "vs.": 1, "prof.": 1, "rev.": 1, "capt.": 1, "col.": 1, "gen.": 1 }
+        ' " ' ) ] } * and the curly and pointed ones that close; " ' ( [ and those that open
+        m.closing = { "34": 1, "39": 1, "41": 1, "93": 1, "125": 1, "42": 1, "8217": 1, "8221": 1, "187": 1 }
+        m.opening = { "34": 1, "39": 1, "40": 1, "91": 1, "8216": 1, "8220": 1, "171": 1 }
+    end if
+    w = word
+    last = Asc(Right(w, 1))
+    while Len(w) > 1 and m.closing[last.ToStr()] <> invalid
+        w = Left(w, Len(w) - 1)
+        last = Asc(Right(w, 1))
+    end while
+    if last = 33 or last = 63 then return true
+    if last <> 46 then return false
+    w = LCase(bareStart(w))
+    if m.shortWords[w] <> invalid then return false
+    if Len(w) = 2 and w >= "a" and w < "{" then return false
+    next_ = Left(bareStart(after), 1)
+    return next_ = "" or not (next_ = LCase(next_) and next_ <> UCase(next_))
+end function
+
+' A word without the quotes and brackets that open before it.
+function bareStart(word as string) as string
+    w = word
+    while Len(w) > 1 and m.opening[Asc(Left(w, 1)).ToStr()] <> invalid
+        w = Mid(w, 2)
+    end while
+    return w
+end function
+
+' Each word given its sentence's number (z), and for each clip which sentence and which
+' paragraph it is in: { sentence, paragraph }.
 function placesOf(chapter as object, count as integer) as object
     sentence = []
     paragraph = []
@@ -353,30 +389,42 @@ function placesOf(chapter as object, count as integer) as object
     end for
     now_ = 0
     block = -1
-    short = { "mr.": 1, "mrs.": 1, "ms.": 1, "dr.": 1, "st.": 1, "mme.": 1 }
     ended = false
-    for each word in chapter.words
+    ' a word in two pieces ("word</span>.") is one word here
+    whole = ""
+    words = chapter.words
+    last = words.Count() - 1
+    for i = 0 to last
+        word = words[i]
         if word.b <> block or ended
             now_++
             block = word.b
             ended = false
         end if
+        word.z = now_
         if word.c >= 0
             if sentence[word.c] < 0
                 sentence[word.c] = now_
                 paragraph[word.c] = block
             end if
         end if
-        last = Asc(Right(word.w, 1))
-        ' (a letter or a comma ends no sentence: the few others are looked at)
-        if not ((last >= 97 and last <= 122) or last = 44)
-            w = word.w
-            ' quotes and brackets that close after the stop
-            while Len(w) > 1 and (last = 34 or last = 39 or last = 41 or last = 93 or last = 8221 or last = 8217)
-                w = Left(w, Len(w) - 1)
-                last = Asc(Right(w, 1))
-            end while
-            if (last = 46 or last = 63 or last = 33 or last = 8230) and short[LCase(w)] = invalid then ended = true
+        if word.g
+            whole += word.w
+        else
+            whole = word.w
+        end if
+        ' (a letter or a comma ends no sentence: only the few others are looked at)
+        code = Asc(Right(whole, 1))
+        if not ((code >= 97 and code <= 122) or code = 44)
+            after = ""
+            goesOn = false
+            if i < last
+                if words[i + 1].b = block
+                    after = words[i + 1].w
+                    goesOn = words[i + 1].g
+                end if
+            end if
+            if not goesOn then ended = endsSentence(whole, after)
         end if
     end for
     return { sentence: sentence, paragraph: paragraph }

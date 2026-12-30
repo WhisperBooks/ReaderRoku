@@ -47,8 +47,8 @@ holds 47820.
 
 ## Next
 
-1. What zip 05's log says (notes/Roku.md, TO SEE).
-2. The place kept in a book; covers; folders of .mp3; pictures.
+1. What zip 08's log says (notes/Roku.md, TO SEE).
+2. Covers; folders of .mp3; pictures.
 3. The readers' own look and menu (Epubunum's ui-design-*.md, reader-menu.md).
 
 Zip 01 (the first): THE TEXT AND THE SOUND. The owner 2026-12-30 15:19 "Roku is functional on
@@ -107,4 +107,31 @@ pairs.brs, BookPage, Reader, manifest, tools/roku.js, README.md, notes/Roku.md. 
 - THIS FILE HAD LOST MOST OF ITS RULES in zips 03 and 04 (an edit of mine cut at the first "Last
   number used"): whole again.
 
-Last number used: 05
+Zip 06 (on top of 05, 0ed522b): THE SENTENCE'S BACKGROUND. Changed: epub.brs, BookTask, BookPage,
+manifest, README.md. No package.
+- THE OWNER 2026-12-30 17:53: "Can we have the sentence background as well please".
+- The colours are the readers' theme Dark's (page, text, word, sentence): themes themselves later.
+- Where a sentence ends is the readers' one rule now (Epubunum's notes/sentence-ends.md), for the
+  shade and for Left / Right; a word whose stop is after its own tag is one word for it.
+- SEEN HERE (the simulator): over two lines, over a page's end, the rule's cases.
+
+Zip 07 (on top of 06; the reader itself is 06's): THE LOG ROTATES. Changed: tools/log.js, tools/roku.js,
+manifest, README.md. No package.
+- THE OWNER 2026-12-30 18:08: "Log needs rotation". A log an install, 1 MB at most, nine old ones.
+- SEEN HERE, against a stand-in for the box. NOT SEEN: Windows (a log open in another program).
+
+Zip 08 (on top of 07): THE PLACE KEPT. Changed: BookPage, BookTask, LinkTask, Player, Reader (.brs, .xml),
+sound.brs, link.brs, pairs.brs, times.brs, manifest, README.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-30 18:30 "next", after the log of 1.0.5 (17:47 - 18:22) and its PicoPanel's own log.
+- The place: registry section "places", a key a book (MD5 of library and path), each minute, at a
+  chapter, a pause, the end of it; gone at the book's end. Behind the screensaver LinkTask
+  reckons an audiobook's from the last one said. The text's size: section "settings".
+- THE JOIN of two chapters: the sound is not sent to the next one's first word any more (0.9 s of
+  silence each): it comes there by itself.
+- GREETED: a paired server is asked for its proof as soon as it is found. A PicoPanel's log had nothing
+  of a call this box made and got no answer to (17:47:50): it never came there, or its answer was lost.
+- A 401 (a session older than ten minutes) has no file: no more "file open for read failed".
+- SEEN HERE (the simulator, its sound a stand-in): places over a restart, the join, the end, a server
+  silent twice.
+
+Last number used: 08

@@ -119,13 +119,3 @@ function safeText(text as dynamic) as string
     if at > 0 then return Left(text, at - 1) + "(an address)"
     return text
 end function
-
-' Seconds as 1:02:03.
-function clockWords(seconds as dynamic) as string
-    s = Int(seconds)
-    out = Right("0" + (s mod 60).ToStr(), 2)
-    minutes = Int(s / 60) mod 60
-    hours = Int(s / 3600)
-    if hours > 0 then return hours.ToStr() + ":" + Right("0" + minutes.ToStr(), 2) + ":" + out
-    return minutes.ToStr() + ":" + out
-end function

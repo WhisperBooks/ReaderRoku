@@ -4,7 +4,7 @@
 '   chapter { n, size }  -> chapter { n, size, why, tracks: [{ offset, length, kind, path }], begins,
 '                           ends (as the book writes them), trackOf, sentence, paragraph }, then
 '                           pages { n, size, pages, last }: ten at a time.
-' A page: { words: [{ w, x, y, d its width, s, c }], c0, c1 its first and last clip (-1: none) }.
+' A page: { words: [{ w, x, y, d its width, s, c, z its sentence }], c0, c1 its first and last clip (-1: none) }.
 
 sub init()
     m.top.functionName = "work"
@@ -197,7 +197,7 @@ sub layOut(text as object, n as integer, size as integer, clock as object)
         if word = invalid or newBlock or word.n
             ' the line before ends here as it is
             if line.Count() > 0
-                putLine(page, line, false, kind = "h", left_, right_)
+                putLine(page, line, false, kind = "h", right_)
                 line = []
                 y += height
             end if
@@ -229,7 +229,7 @@ sub layOut(text as object, n as integer, size as integer, clock as object)
         if word.g and line.Count() > 0
             x = line[line.Count() - 1].x + line[line.Count() - 1].d
         else if x + width > right_ and line.Count() > 0
-            putLine(page, line, kind <> "h", kind = "h", left_, right_)
+            putLine(page, line, kind <> "h", kind = "h", right_)
             line = []
             y += height
             x = left_
@@ -245,7 +245,7 @@ sub layOut(text as object, n as integer, size as integer, clock as object)
                 batch = []
             end if
         end if
-        line.Push({ w: word.w, x: x, y: y, d: width, s: style, c: word.c, p: pointSize, g: word.g })
+        line.Push({ w: word.w, x: x, y: y, d: width, s: style, c: word.c, p: pointSize, g: word.g, z: word.z })
         x += width + blank
     end for
     if page.Count() > 0 or sent + batch.Count() = 0 then batch.Push(pageOf(page))
@@ -255,7 +255,7 @@ sub layOut(text as object, n as integer, size as integer, clock as object)
 end sub
 
 ' A line's words given to the page: filled to the right edge, or in the middle, or as they are.
-sub putLine(page as object, line as object, filled as boolean, middle as boolean, left_ as integer, right_ as integer)
+sub putLine(page as object, line as object, filled as boolean, middle as boolean, right_ as integer)
     count = line.Count()
     last = line[count - 1]
     room = right_ - last.x - last.d

@@ -21,6 +21,8 @@ sub init()
     m.busy = ""
     m.looking = ""
     m.forgetAt = ""
+    ' the text's size in a book, as it was left
+    m.sizeAt = -1
 
     m.serverList.observeField("itemSelected", "onServer")
     m.bookList.observeField("itemSelected", "onBook")
@@ -128,6 +130,7 @@ sub onFound()
     found.paired = paired
     found.here = true
     m.servers[found.id] = found
+    if found.link >= 3 then m.link.ask = { what: "greet", server: found }
     showServers()
 end sub
 
@@ -191,6 +194,7 @@ sub onSaid()
                 was.paired = true
             end if
         end for
+        m.sizeAt = said.size
         if said.servers.Count() = 0 then m.find.look = m.find.look + 1
         showServers()
     else if what = "pair"
@@ -245,25 +249,40 @@ sub opened(said as object)
         return
     end if
     m.books = said.books
-    titles = []
+    m.manyLibraries = said.libraries > 1
     for each b in m.books
         b.where = shownName(said.server)
         if b.libraryName <> "" then b.where += " - " + b.libraryName
-        kind = "Audiobook"
-        if b.kind = "epub" then kind = "Book"
-        line = b.title + "   -   " + kind + ", " + Int(b.size / 1048576).ToStr() + " MB"
-        if said.libraries > 1 and b.libraryName <> "" then line += "   -   " + b.libraryName
-        titles.Push(line)
     end for
     m.place = "books"
     m.title.text = shownName(said.server)
     m.note.text = m.books.Count().ToStr() + " books"
     m.foot.text = "OK opens     Back the servers"
+    titles = []
+    for each b in m.books
+        titles.Push(bookLine(b))
+    end for
     fill(m.bookList, titles)
     m.serverList.visible = false
     m.bookList.visible = true
     m.bookList.setFocus(true)
 end sub
+
+' A book's row: its name, what it is, and where it was left.
+function bookLine(b as object) as string
+    kind = "Audiobook"
+    if b.kind = "epub" then kind = "Book"
+    line = b.title + "   -   " + kind + ", " + Int(b.size / 1048576).ToStr() + " MB"
+    if m.manyLibraries and b.libraryName <> "" then line += "   -   " + b.libraryName
+    if b.place <> invalid
+        if b.kind = "epub"
+            line += "   -   chapter " + (b.place.n + 1).ToStr()
+        else
+            line += "   -   at " + clockWords(b.place.t)
+        end if
+    end if
+    return line
+end function
 
 ' ------------------------------------------------- the box, the player, the test
 
@@ -300,6 +319,11 @@ sub onBook()
     m.player = CreateObject("roSGNode", name)
     m.player.observeField("heard", "onHeard")
     m.player.observeField("want", "onWant")
+    m.player.observeField("place", "onPlace")
+    if book.kind = "epub"
+        if m.sizeAt >= 0 then m.player.sizeAt = m.sizeAt
+        m.player.observeField("sizeAt", "onSize")
+    end if
     m.top.appendChild(m.player)
     m.player.setFocus(true)
     m.player.book = book
@@ -313,6 +337,29 @@ end sub
 ' The server is told what is heard.
 sub onHeard()
     m.link.ask = { what: "playing", book: m.player.book, state: m.player.heard }
+end sub
+
+' Where the book is: kept, and shown in its row.
+sub onPlace()
+    place = m.player.place
+    m.link.ask = { what: "place", book: m.player.book, place: place }
+    for i = 0 to m.books.Count() - 1
+        b = m.books[i]
+        if b.path = m.player.book.path and b.library = m.player.book.library
+            if place.over = true
+                b.place = invalid
+            else
+                b.place = place
+            end if
+            m.bookList.content.getChild(i).title = bookLine(b)
+        end if
+    end for
+end sub
+
+' The text's size was changed: kept.
+sub onSize()
+    m.sizeAt = m.player.sizeAt
+    m.link.ask = { what: "size", at: m.sizeAt }
 end sub
 
 ' The player left.

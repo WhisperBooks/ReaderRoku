@@ -118,7 +118,8 @@ function http(method as string, url as string, headers as object, timeoutMs as i
     if status <= 0 then return { status: 0, text: "", why: safeWhy(msg.GetFailureReason()) }
     if bytes and status = 200 then return { status: status, text: "", why: "" }
     text = msg.GetString()
-    if toFile <> ""
+    ' (another status leaves no file: a 401 after ten minutes said "file open for read failed")
+    if toFile <> "" and status = 200
         text = ReadAsciiFile(toFile)
         DeleteFile(toFile)
     end if

@@ -6,7 +6,11 @@
 
 ' The parts taken.
 sub init()
-    m.lights = m.top.findNode("lights")
+    ' the word that is heard, and its sentence behind it: the patches each has, and the colours of
+    ' the readers' theme Dark (Epubunum's notes/reader-themes.json), as the page's and the text's
+    m.wordMark = { group: m.top.findNode("lights"), colour: "0x6B5310FF", pool: [] }
+    m.sentenceMark = { group: m.top.findNode("sentence"), colour: "0x2A3850FF", pool: [] }
+    m.sentence = -1
     m.page = m.top.findNode("page")
     m.note = m.top.findNode("note")
     m.status = m.top.findNode("status")
@@ -25,7 +29,6 @@ sub init()
     ' the clip lit; the one to go to when its chapter is here (-1: the first, -2: the last)
     m.clip = -1
     m.toClip = -1
-    m.pool = []
     ' the sound's file now, and the clip it is to begin at
     m.track = ""
     m.beginAt = -1
@@ -33,11 +36,16 @@ sub init()
     m.tries = 0
     m.playing = true
     m.told = ""
+    ' the book was heard to its end: it has no place
+    m.ended = false
     ' the menu, while it is open
     m.menu = invalid
+    ' the sound goes on from one chapter into the next by itself
+    m.flowing = false
     soundInit(m.top.findNode("audio"))
     m.tick.observeField("fire", "onTick")
     m.settle.observeField("fire", "onSettle")
+    m.top.findNode("keep").observeField("fire", "onKeep")
     m.top.focusable = true
 end sub
 
@@ -61,8 +69,16 @@ sub onSaid()
         end if
         m.chapters = said.chapters
         m.title = said.title
+        m.start = said.start
         if m.title = "" then m.title = m.top.book.title
-        toChapter(said.start, -1)
+        ' (on from where it was left)
+        place = m.top.book.place
+        if place <> invalid and place.n < m.chapters.Count()
+            print "page: on from chapter "; place.n + 1; ", clip "; place.c
+            toChapter(place.n, place.c)
+        else
+            toChapter(said.start, -1)
+        end if
     else if said.what = "chapter"
         if said.size <> m.sizes[m.sizeAt] then return
         m.had[said.n.ToStr()] = { said: said, pages: [], last: false }
@@ -121,6 +137,19 @@ sub toChapter(n as integer, clip as integer)
     end if
 end sub
 
+' Each minute, at a new chapter, and when the sound stops: where the book is.
+sub onKeep()
+    if m.n < 0 or m.pageAt < 0 then return
+    clip = m.clip
+    if clip < 0 then clip = 0
+    m.top.place = { n: m.n, c: clip, t: Int(heardAt()) }
+end sub
+
+' The size kept from another time, given before the book is opened.
+sub onSizeAt()
+    if m.n < 0 and m.top.sizeAt >= 0 and m.top.sizeAt < m.sizes.Count() then m.sizeAt = m.top.sizeAt
+end sub
+
 ' A chapter could not be read: said, and no sound goes on without its words.
 sub notRead(why as string)
     m.note.text = "This chapter was not read: " + why
@@ -141,6 +170,8 @@ sub beginChapter()
         end if
         showPage(page)
         if m.playing then m.audio.control = "pause"
+        m.flowing = false
+        onKeep()
         return
     end if
     clip = m.toClip
@@ -151,6 +182,8 @@ sub beginChapter()
     showPage(page)
     lightClip(clip)
     playFrom(clip)
+    m.flowing = false
+    onKeep()
 end sub
 
 ' The page a clip is on, -1: not here yet. Looked for from the page shown.
@@ -183,13 +216,15 @@ sub showPage(at as integer)
         node = CreateObject("roSGNode", "SimpleLabel")
         node.fontUri = m.files[word.s]
         node.fontSize = word.p
-        node.color = "0xE8E4DAFF"
+        node.color = "0xD8D8D8FF"
         node.text = word.w
         node.translation = [word.x, word.y]
         nodes.Push(node)
     end for
     m.page.appendChildren(nodes)
     m.pageAt = at
+    ' (the same sentence has other places on another page)
+    hideLights()
     if m.clockAll <> invalid
         print "page: THE FIRST PAGE after "; m.clockAll.TotalMilliseconds(); " ms"
         m.clockAll = invalid
@@ -216,51 +251,74 @@ end sub
 
 ' ------------------------------------------------------------- the light
 
-' No light.
+' No light, no sentence.
 sub hideLights()
-    for each r in m.pool
-        r.visible = false
+    for each mark in [m.wordMark, m.sentenceMark]
+        for each r in mark.pool
+            r.visible = false
+        end for
     end for
+    m.sentence = -1
 end sub
 
-' A clip's words lit: one patch for each line of them.
+' A clip's words lit, and behind them their sentence: what of it is on this page.
 sub lightClip(clip as integer)
     m.clip = clip
-    page = m.had[m.n.ToStr()].pages[m.pageAt]
+    words = m.had[m.n.ToStr()].pages[m.pageAt].words
+    first = invalid
+    for each word in words
+        if word.c = clip
+            first = word
+            exit for
+        end if
+    end for
+    if first = invalid
+        hideLights()
+        return
+    end if
+    markWords(m.wordMark, words, "c", clip)
+    if first.z <> m.sentence
+        m.sentence = first.z
+        markWords(m.sentenceMark, words, "z", first.z)
+    end if
+end sub
+
+' The words whose `key` is `value` marked: one patch for each line of them.
+sub markWords(mark as object, words as object, key as string, value as integer)
     used = 0
     run_ = invalid
-    for each word in page.words
-        if word.c = clip
+    for each word in words
+        if word[key] = value
             if run_ <> invalid and run_.y = word.y
                 run_.to = word.x + word.d
             else
                 if run_ <> invalid
-                    patch(used, run_)
+                    patch(mark, used, run_)
                     used++
                 end if
                 run_ = { x: word.x, y: word.y, to: word.x + word.d, p: word.p }
             end if
-        else if run_ <> invalid and word.c > clip
+        else if run_ <> invalid and word[key] > value
             exit for
         end if
     end for
     if run_ <> invalid
-        patch(used, run_)
+        patch(mark, used, run_)
         used++
     end if
-    for i = used to m.pool.Count() - 1
-        m.pool[i].visible = false
+    for i = used to mark.pool.Count() - 1
+        mark.pool[i].visible = false
     end for
 end sub
 
-' One patch of the light.
-sub patch(i as integer, r as object)
-    if i >= m.pool.Count()
-        node = m.lights.createChild("Rectangle")
-        node.color = "0x7A5A12FF"
-        m.pool.Push(node)
+' One patch of a mark.
+sub patch(mark as object, i as integer, r as object)
+    if i >= mark.pool.Count()
+        node = mark.group.createChild("Rectangle")
+        node.color = mark.colour
+        mark.pool.Push(node)
     end if
-    node = m.pool[i]
+    node = mark.pool[i]
     node.translation = [r.x - 6, r.y - 2]
     node.width = r.to - r.x + 12
     node.height = Int(r.p * 1.3)
@@ -269,7 +327,7 @@ end sub
 
 ' Each turn of the screen's timer: the light where the sound is.
 sub onTick()
-    if not m.sound or m.clip < 0 or m.pageAt < 0 then return
+    if m.ended or not m.sound or m.clip < 0 or m.pageAt < 0 then return
     said = m.had[m.n.ToStr()].said
     ms = heardAt() * 1000
     clip = m.clip
@@ -303,9 +361,12 @@ sub chapterOver()
         print "page: the book's end"
         m.playing = false
         m.audio.control = "pause"
+        m.top.place = { over: true }
+        m.ended = true
         return
     end if
     print "page: chapter "; m.n + 1; " heard to its end"
+    m.flowing = true
     toChapter(m.n + 1, -1)
 end sub
 
@@ -318,11 +379,17 @@ sub playFrom(clip as integer)
     at = said.begins[clip] / 1000
     m.clip = clip
     m.stands = not m.playing
+    if m.playing then m.ended = false
     if track.path = m.track and (m.audio.state = "playing" or m.audio.state = "paused" or m.audio.state = "buffering")
-        ' (read on from one chapter into the next: it is there already)
+        ' (read on from one chapter into the next: it comes there by itself - sent there, it was
+        ' silent for 0.9 s at each join, zip 05)
         if m.sound and Abs(heardAt() - at) < 0.6 then return
+        if m.flowing and m.sound and heardAt() > at - 20 and heardAt() < at + 30
+            print "page: the sound goes on, "; at - heardAt(); " s before the chapter's first word"
+            return
+        end if
         soundTo(at)
-        if m.playing then m.audio.control = "resume"
+        if m.playing and m.audio.state = "paused" then m.audio.control = "resume"
         return
     end if
     m.sound = false
@@ -355,11 +422,14 @@ sub soundChanged(state as string)
         ' the screensaver stays away while words are lit, and may come over a page that stands
         m.awake.disableScreenSaver = true
         m.tick.control = "start"
+        m.top.findNode("keep").control = "start"
+        m.ended = false
         tell("playing")
     else if state = "paused"
         m.awake.disableScreenSaver = false
         m.tick.control = "stop"
         tell("paused")
+        if not m.ended then onKeep()
     else if state = "finished"
         m.awake.disableScreenSaver = false
         m.track = ""
@@ -493,6 +563,8 @@ sub onLeave()
     m.awake.disableScreenSaver = false
     m.tick.control = "stop"
     m.settle.control = "stop"
+    m.top.findNode("keep").control = "stop"
+    if not m.ended then onKeep()
     soundEnd()
     tell("stopped")
     if m.reader <> invalid
@@ -506,6 +578,11 @@ sub playOrPause()
     if m.playing
         m.playing = false
         m.audio.control = "pause"
+    else if m.ended
+        ' (after its end: the book from its beginning)
+        m.playing = true
+        m.ended = false
+        toChapter(m.start, -1)
     else
         m.playing = true
         if m.audio.state = "paused"
@@ -521,6 +598,7 @@ end sub
 sub toSize(at as integer)
     if at < 0 or at >= m.sizes.Count() or at = m.sizeAt then return
     m.sizeAt = at
+    m.top.sizeAt = at
     m.had = {}
     m.asking = {}
     toChapter(m.n, m.clip)

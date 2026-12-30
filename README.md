@@ -3,10 +3,13 @@
 epubunum's reader for Roku (first box: Streaming Stick Plus, 3830). It finds the servers on
 the network (bookmanagerd, PicoPanel, BookManager - link 3), pairs with one by the six
 numbers it shows, and lists its .epub, .m4b and .m4a books. A read-along .epub is shown page
-by page, each word (or sentence, as the book has it) lit as it is heard; an audiobook is
+by page, each word (or sentence, as the book has it) lit as it is heard and its sentence shaded; an audiobook is
 played. Everything is streamed.
 
-Not yet: folders of .mp3 files, covers, pictures in a book, the place kept in a book, a menu.
+Where a book or an audiobook was left is kept on the Roku (the last 60), and shown in its row; so is
+the text's size.
+
+Not yet: folders of .mp3 files, covers, pictures in a book.
 
 ## Build
 
@@ -18,7 +21,9 @@ Node 20 or later. Once: `npm install`. Then:
   installs again. Ctrl+C ends it;
 - `npm run check` - the sources looked through by BrighterScript's compiler;
 - `npm run pack` - `build/ReaderRoku.zip`, what the box installs;
-- `npm run log -- ADDRESS` - the box's log, here and in `reader.log`.
+- `npm run log -- ADDRESS` - the box's log, here and in `reader.log`: always the
+  newest. A new one is begun at each start, each install and at 1 MB; the nine before it are
+  `reader.1.log` (the last) to `reader.9.log`.
 
 ## Install
 

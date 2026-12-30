@@ -13,3 +13,13 @@ function smilMs(text as string) as integer
     if Right(text, 1) = "h" then return Int(v# * 3600000 + 0.5)
     return Int(v# * 1000 + 0.5)
 end function
+
+' Seconds as 1:02:03.
+function clockWords(seconds as dynamic) as string
+    s = Int(seconds)
+    out = Right("0" + (s mod 60).ToStr(), 2)
+    minutes = Int(s / 60) mod 60
+    hours = Int(s / 3600)
+    if hours > 0 then return hours.ToStr() + ":" + Right("0" + minutes.ToStr(), 2) + ":" + out
+    return minutes.ToStr() + ":" + out
+end function

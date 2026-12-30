@@ -56,10 +56,20 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
 - The sound from the middle of a 9 hour file: 2.9 s, 7.8 s with other calls to the server at once.
 - "*" never comes to the app once a sound was asked for, paused or not: Roku's panel opens.
 
-## TO SEE, by zip 05
+## SEEN, by zip 05 (2026-12-30, 17:47 - 18:22)
 
-1. "THE FIRST PAGE after": about a second, if the clips take what is expected.
-2. The light and the voice from one chapter into the next.
-3. The screensaver away while words are lit (more than 10 minutes without a key).
-4. An audiobook behind the screensaver: does the server's screen still show it?
+- THE FIRST PAGE after 1.4 s; 2576 clips piece by piece in 0.39 s, 5751 in 1.06 s. Another size: the
+  page 0.1 s later, 70 pages in 0.7 s.
+- NO SCREENSAVER in 34 minutes without a key: the Video node's disableScreenSaver does it, invisible
+  and with no film. 35 minutes on the TV's USB port.
+- Two chapters' ends: the next one was there, 0.9 s of silence at each (zip 08's join).
+- The player reads a sound's INDEX before anything: of 517 MB, 6 MB at its end - about 3 s of every start.
+- A PicoPanel sent 1.1 MB/s to it. A session unused for ten minutes is gone, as the link says.
+
+## TO SEE, by zip 08
+
+1. "page: the sound goes on, N s before the chapter's first word" and no silence there.
+2. "on from": a book and an audiobook, after Back, after Home, after an install.
+3. An audiobook left behind the screensaver: its place.
+4. "greeted - no answer": whether the silence after an install falls there now.
 5. A paused book, moved by the arrows: does it stay paused.

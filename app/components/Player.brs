@@ -13,6 +13,7 @@ sub init()
     m.nextNote = 300
     m.top.findNode("settle").observeField("fire", "onSettle")
     m.top.findNode("second").observeField("fire", "show")
+    m.top.findNode("keep").observeField("fire", "onKeep")
     m.top.focusable = true
 end sub
 
@@ -22,8 +23,25 @@ sub onBook()
     m.top.findNode("title").text = book.title
     m.top.findNode("from").text = book.where
     m.state.text = "Starting"
+    ' (on from where it was left)
+    if book.place <> invalid
+        m.resumeAt = book.place.t
+        m.base = m.resumeAt
+        print "player: on from "; clockWords(m.resumeAt)
+    end if
     m.asked.Mark()
     askAddress(false)
+end sub
+
+' Each minute, and when the sound stops: where it is.
+sub onKeep()
+    if m.audio.duration <= 0 or m.first then return
+    at = heardAt()
+    if at > m.audio.duration - 5
+        m.top.place = { over: true }
+    else
+        m.top.place = { n: 0, c: 0, t: Int(at), length: Int(m.audio.duration) }
+    end if
 end sub
 
 ' An address of the whole file is wanted.
@@ -49,9 +67,12 @@ end sub
 sub soundChanged(state as string)
     if state = "playing"
         tell("playing")
+        m.top.findNode("keep").control = "start"
     else if state = "paused"
         tell("paused")
+        onKeep()
     else if state = "finished"
+        m.top.place = { over: true }
         m.base = 0.0
         m.resumeAt = 0.0
         tell("stopped")
@@ -141,6 +162,8 @@ sub onLeave()
     print "player: left at "; clockWords(heardAt())
     m.top.findNode("second").control = "stop"
     m.top.findNode("settle").control = "stop"
+    m.top.findNode("keep").control = "stop"
+    if m.audio.state <> "finished" then onKeep()
     soundEnd()
     tell("stopped")
 end sub

@@ -1,7 +1,7 @@
 ' The calls to the servers, in a thread of their own, and the pairings (kept in the box's
 ' registry, section "link": the reader's id, and a line a server). Asked through the field
 ' `ask`, answered through `said`:
-'   known                        -> { servers }: those paired
+'   known                        -> { servers, size }: those paired, the text's size kept (-1 none)
 '   pair { server }              -> { server, why }: "" = it shows a code now
 '   confirm { server, code }     -> { server, why }: "" = paired
 '   open { server }              -> { server, why, books }: its audiobooks and .epub books
@@ -9,6 +9,10 @@
 '                                   want: { offset, length, type, fresh }
 '   playing { book, state }      -> nothing: the server is told what is heard
 '   forget { server }            -> { server }: the pairing dropped here
+'   greet { server }             -> nothing: a paired one that was found is asked for its proof
+'                                   while nothing else is asked, so that a silence passes unseen
+'   place { book, place }        -> nothing: where the book is, kept; { over: true }: at its end
+'   size { at }                  -> nothing: the text's size, kept
 
 sub init()
     m.top.functionName = "work"
@@ -24,7 +28,12 @@ sub work()
     ' screen's own thread stands still and this one goes on
     m.now = invalid
     m.beat = CreateObject("roTimespan")
+    m.greets = []
+    m.place = invalid
+    m.placeClock = CreateObject("roTimespan")
+    m.settings = CreateObject("roRegistrySection", "settings")
     pairsBegin()
+    loadPlaces()
     wrong = linkTest()
     if wrong = "" then wrong = "passed their test"
     print "link: the hashes - "; wrong; "; "; m.pairs.Count(); " server(s) paired"
@@ -32,7 +41,11 @@ sub work()
     while true
         msg = Wait(1000, port)
         if Type(msg) = "roSGNodeEvent" then doAsked(msg.GetData())
-        if m.now <> invalid and m.beat.TotalMilliseconds() >= 30000 then tellPlaying(m.now.book, m.now.state)
+        if m.now <> invalid and m.beat.TotalMilliseconds() >= 30000
+            tellPlaying(m.now.book, m.now.state)
+            goOnPlace()
+        end if
+        if msg = invalid then greetOne()
     end while
 end sub
 
@@ -45,7 +58,9 @@ sub doAsked(ask as object)
             p = m.pairs[id]
             list.Push({ id: p.id, name: p.name, nick: p.nick, host: p.host, port: p.port, link: 3, version: "" })
         end for
-        m.top.said = { what: "known", servers: list }
+        sizeAt = -1
+        if m.settings.Exists("size") then sizeAt = Val(m.settings.Read("size"), 10)
+        m.top.said = { what: "known", servers: list, size: sizeAt }
     else if what = "pair"
         m.top.said = { what: "pair", server: ask.server, why: askPair(ask.server) }
     else if what = "confirm"
@@ -56,6 +71,13 @@ sub doAsked(ask as object)
         m.top.said = slice(ask.book, ask.want)
     else if what = "playing"
         tellPlaying(ask.book, ask.state)
+    else if what = "greet"
+        if m.pairs[ask.server.id] <> invalid then m.greets.Push({ server: ask.server, tries: 0 })
+    else if what = "place"
+        keepPlace(ask.book, ask.place)
+    else if what = "size"
+        m.settings.Write("size", ask.at.ToStr())
+        m.settings.Flush()
     else if what = "forget"
         m.pairs.Delete(ask.server.id)
         m.sessions.Delete(ask.server.id)
@@ -63,6 +85,90 @@ sub doAsked(ask as object)
         print "link: "; shownName(ask.server); " - the pairing forgotten here"
         m.top.said = { what: "forget", server: ask.server }
     end if
+end sub
+
+' One paired server asked for its proof, when nobody waits for anything: the first call to a
+' PicoPanel is lost now and then (seen by both readers), and it is better lost here.
+sub greetOne()
+    if m.greets.Count() = 0 then return
+    greet = m.greets.Shift()
+    pair = m.pairs[greet.server.id]
+    if pair = invalid or m.sessions[greet.server.id] <> invalid then return
+    why = prove(pair, greet.server.host, greet.server.port, 2500)
+    if why = "" then return
+    greet.tries++
+    print "link: "; shownName(greet.server); " greeted - "; why; ", "; greet.tries; " time(s)"
+    if greet.tries < 4 and why.StartsWith("no answer") then m.greets.Push(greet)
+end sub
+
+' ------------------------------------------------------------- the places
+
+' The most books whose place is kept: the registry is small.
+function placesMost() as integer
+    return 60
+end function
+
+' The places read: by the book's key, { n chapter, c clip, t seconds, w when }.
+sub loadPlaces()
+    m.placeKept = CreateObject("roRegistrySection", "places")
+    m.places = {}
+    for each key in m.placeKept.GetKeyList()
+        p = ParseJson(m.placeKept.Read(key))
+        if Type(p) = "roAssociativeArray" then m.places[key] = { n: Int(numberOf(p.n)), c: Int(numberOf(p.c)), t: Int(numberOf(p.t)), w: Int(numberOf(p.w)) }
+    end for
+    print "link: the place kept in "; m.places.Count(); " book(s)"
+end sub
+
+' A book's key: its library and its path, whichever server has the library now.
+function placeKey(library as string, path as string) as string
+    b = CreateObject("roByteArray")
+    b.FromAsciiString(library + "/" + path)
+    digest = CreateObject("roEVPDigest")
+    digest.Setup("md5")
+    return Left(digest.Process(b), 20)
+end function
+
+' Where a book is, kept; at its end it has no place.
+sub keepPlace(book as object, place as object)
+    key = placeKey(book.library, book.path)
+    if place.over = true
+        m.place = invalid
+        if m.places[key] <> invalid
+            m.places.Delete(key)
+            m.placeKept.Delete(key)
+            m.placeKept.Flush()
+        end if
+        return
+    end if
+    m.place = { book: book, place: place }
+    m.placeClock.Mark()
+    writePlace(key, place)
+end sub
+
+' A place written; the oldest goes when there are too many.
+sub writePlace(key as string, place as object)
+    p = { n: Int(numberOf(place.n)), c: Int(numberOf(place.c)), t: Int(numberOf(place.t)), w: CreateObject("roDateTime").AsSeconds() }
+    m.places[key] = p
+    if m.places.Count() > placesMost()
+        oldest = key
+        for each k in m.places
+            if m.places[k].w < m.places[oldest].w then oldest = k
+        end for
+        m.places.Delete(oldest)
+        m.placeKept.Delete(oldest)
+    end if
+    m.placeKept.Write(key, FormatJson(p))
+    if not m.placeKept.Flush() then print "link: the place could NOT be kept"
+end sub
+
+' Behind the screensaver an audiobook goes on and its screen says nothing: its place is reckoned
+' from the last one said.
+sub goOnPlace()
+    if m.now = invalid or m.place = invalid then return
+    if m.now.state <> "playing" or m.place.book.kind <> "sound" then return
+    if m.place.book.path <> m.now.book.path or m.placeClock.TotalMilliseconds() < 90000 then return
+    t = numberOf(m.place.place.t) + m.placeClock.TotalSeconds()
+    if t < numberOf(m.place.place.length) - 5 then writePlace(placeKey(m.place.book.library, m.place.book.path), { t: t })
 end sub
 
 ' POST /pair: the server shows a code.
@@ -137,7 +243,8 @@ function openServer(server as object) as object
                     if low.EndsWith(".m4b") or low.EndsWith(".m4a") then kind = "sound"
                     if low.EndsWith(".epub") then kind = "epub"
                     if kind <> "" and size& > 0
-                        said.books.Push({ kind: kind, server: { id: server.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }, library: id, libraryName: tidy(l.name), path: path, title: bookWords(path), size: size& })
+                        kept = m.places[placeKey(id, path)]
+                        said.books.Push({ kind: kind, place: kept, server: { id: server.id, name: pair.name, nick: pair.nick, host: pair.host, port: pair.port }, library: id, libraryName: tidy(l.name), path: path, title: bookWords(path), size: size& })
                     else
                         others++
                     end if
