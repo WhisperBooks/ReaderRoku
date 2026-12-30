@@ -1,0 +1,9 @@
+{
+  "rootDir": "app",
+  "files": ["manifest", "source/**/*", "components/**/*", "audio/**/*", "fonts/**/*", "images/**/*"],
+  "stagingDir": "build/stage",
+  "outFile": "build/ReaderRoku.zip",
+  "createPackage": true,
+  "autoImportComponentScript": false,
+  "removeParameterTypes": false
+}

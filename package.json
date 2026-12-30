@@ -1,0 +1,12 @@
+{
+  "name": "readerroku",
+  "private": true,
+  "description": "epubunum's reader for Roku",
+  "scripts": {
+    "check": "bsc --project bsconfig.json --noEmit true --createPackage false",
+    "pack": "bsc --project bsconfig.json"
+  },
+  "devDependencies": {
+    "brighterscript": "0.73.10"
+  }
+}

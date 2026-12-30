@@ -1,1 +1,12 @@
-#
+# what the packing makes
+build/
+out/
+# tools
+node_modules/
+__pycache__/
+# the reader's log
+*.log
+.DS_Store
+# never a password
+.env
+rokudeploy.json
