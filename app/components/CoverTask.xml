@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- The covers: taken out of the books one at a time, kept on the Roku. -->
+<!-- The covers, taken out of the books one at a time, and the lengths of an open book's .mp3 files;
+     both kept on the Roku. -->
 <component name="CoverTask" extends="Task">
   <interface>
     <!-- The books, as LinkTask's list has them; a new list ends the one before. -->
@@ -12,6 +13,10 @@
     <field id="said" type="assocarray" alwaysNotify="true" />
     <!-- Which list `books` is: given back in `said`. -->
     <field id="list" type="integer" value="0" />
+    <!-- An open book of many .mp3 files, whose lengths are wanted: { book, from the file heard }. -->
+    <field id="measure" type="assocarray" alwaysNotify="true" />
+    <!-- As far as they are known: { path the book's, s: a number a file, 0 not known }. -->
+    <field id="lengths" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="pkg:/source/link.brs" />
   <script type="text/brightscript" uri="pkg:/source/pairs.brs" />
@@ -21,5 +26,7 @@
   <script type="text/brightscript" uri="pkg:/source/epub.brs" />
   <script type="text/brightscript" uri="pkg:/source/mp4.brs" />
   <script type="text/brightscript" uri="pkg:/source/id3.brs" />
+  <script type="text/brightscript" uri="pkg:/source/mp3.brs" />
+  <script type="text/brightscript" uri="pkg:/source/picture.brs" />
   <script type="text/brightscript" uri="pkg:/components/CoverTask.brs" />
 </component>

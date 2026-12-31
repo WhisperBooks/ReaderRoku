@@ -17,8 +17,12 @@ The .mp3 files of one folder are one audiobook, a part each, when their names sa
 begin with a number, or differ only in their numbers ("Dune 01.mp3"), or have a number like [01] or 01
 after the words all begin with. Its name is their album's, else the folder's (the one above a "CD 1").
 Any other .mp3 is a book by itself. Roku is given all the parts at once and goes from one to the next.
+How long each part is, is read from the files' own beginnings the first time a book is opened, and kept.
 
-Not yet: pictures in a book.
+The pictures in a book (.jpg, .png, .gif, .webp) are on its pages, those that follow each other side by
+side; in place of one that cannot be shown are the book's words for it. They are kept after the first time.
+
+Not yet: drawings (.svg), and a picture larger by itself.
 
 ## Build
 
@@ -58,10 +62,12 @@ Node 20 or later. Once: `npm install`. Then:
 | | Up, Down | a paragraph back, on |
 | | Rewind, Fast forward | a chapter back, on |
 | | (a chapter without sound) | the arrows turn its pages |
-| An audiobook | OK, Play | play, pause |
-| | Left, Right | 10 s back, on |
-| | Rewind, Fast forward | a minute back, on |
-| | Up, Down | a book of many files: a part back (first: the beginning of this one), on |
+| An audiobook | OK | the menu: Play / Pause (chosen: OK twice), Screensaver (On, or Off while it plays) |
+| | Play / Pause | plays, pauses |
+| | Left, Right | 10 s back, on; held: on and on, faster after two seconds and after four |
+| | Rewind, Fast forward | a minute back, on; held as well |
+| | Up, Down | a book of many files: a part back (first: the beginning of this one), on; held as well |
+| | (over a part's end) | to the beginning of the next: no step passes over a whole part |
 | Anywhere | Back | one step back; from the servers: leaves |
 
 While a book is open * is Roku's own: it opens Roku's panel, not the reader's.

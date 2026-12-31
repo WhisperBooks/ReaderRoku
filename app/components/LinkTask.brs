@@ -1,7 +1,8 @@
 ' The calls to the servers, in a thread of their own, and the pairings (kept in the box's
 ' registry, section "link": the reader's id, and a line a server). Asked through the field
 ' `ask`, answered through `said`:
-'   known                        -> { servers, size }: those paired, the text's size kept (-1 none)
+'   known                        -> { servers, size, stayOn }: those paired, the text's size kept (-1 none),
+'                                   whether the screensaver stays away from an audiobook
 '   pair { server }              -> { server, why }: "" = it shows a code now
 '   confirm { server, code }     -> { server, why }: "" = paired
 '   open { server }              -> { server, why, books }: its audiobooks and .epub books
@@ -14,6 +15,7 @@
 '                                   while nothing else is asked, so that a silence passes unseen
 '   place { book, place }        -> nothing: where the book is, kept; { over: true }: at its end
 '   size { at }                  -> nothing: the text's size, kept
+'   stayOn { on }                -> nothing: the screensaver's switch, kept
 
 sub init()
     m.top.functionName = "work"
@@ -61,7 +63,7 @@ sub doAsked(ask as object)
         end for
         sizeAt = -1
         if m.settings.Exists("size") then sizeAt = Val(m.settings.Read("size"), 10)
-        m.top.said = { what: "known", servers: list, size: sizeAt }
+        m.top.said = { what: "known", servers: list, size: sizeAt, stayOn: m.settings.Read("stayOn") = "yes" }
     else if what = "pair"
         m.top.said = { what: "pair", server: ask.server, why: askPair(ask.server) }
     else if what = "confirm"
@@ -78,6 +80,11 @@ sub doAsked(ask as object)
         keepPlace(ask.book, ask.place)
     else if what = "size"
         m.settings.Write("size", ask.at.ToStr())
+        m.settings.Flush()
+    else if what = "stayOn"
+        word = "no"
+        if ask.on then word = "yes"
+        m.settings.Write("stayOn", word)
         m.settings.Flush()
     else if what = "forget"
         m.pairs.Delete(ask.server.id)
@@ -171,17 +178,17 @@ sub goOnPlace()
     t = numberOf(m.place.place.t) + m.placeClock.TotalSeconds()
     parts = m.place.book.parts
     if parts <> invalid
-        ' (file after file, each as long as its size says, by the bytes a second of the one that was heard)
-        rate = 0.0
-        if m.place.place.rate <> invalid then rate = m.place.place.rate
-        if rate <= 0 then return
+        ' (file after file; one whose length is not known: the place stays where it was last seen)
+        long = m.place.place.lengths
+        if long = invalid or long.Count() <> parts.Count() then return
         n = Int(numberOf(m.place.place.n))
         while n < parts.Count() - 1
-            if t < parts[n].size / rate then exit while
-            t = t - Int(parts[n].size / rate)
+            if long[n] <= 0 then return
+            if t < long[n] then exit while
+            t = t - long[n]
             n++
         end while
-        if t >= parts[n].size / rate - 5 then return
+        if t >= long[n] - 5 then return
         m.now.path = parts[n].path
         writePlace(placeKey(m.place.book.library, m.place.book.path), { n: n, t: t })
         return

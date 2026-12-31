@@ -251,10 +251,27 @@ function readClips(text as string, folder as string) as object
     return { ids: ids, begins: begins, ends: ends, trackOf: trackOf, tracks: tracks }
 end function
 
+' Whether a word goes on right after a tag: letters, with no blank and no new paragraph before them.
+function wordFollows(pieces as object, from as integer) as boolean
+    for i = from to from + 5
+        if i >= pieces.Count() then return false
+        at = Instr(1, pieces[i], ">")
+        if at < 2 then return false
+        if i > from
+            name = tagName(Left(pieces[i], at - 1))
+            if m.blockNames[name] <> invalid or m.emptyNames[name] <> invalid then return false
+        end if
+        letter = Mid(pieces[i], at + 1, 1)
+        if letter <> "" then return LCase(letter) <> UCase(letter)
+    end for
+    return false
+end function
+
 ' A chapter's text: { words, blocks }. A word: { w the text, c its clip (-1 none), s 0 plain,
 ' 1 italic, 2 bold; g joined to the one before; n a new line before it; b its block }. A block:
-' "p", "h" (a heading), "n" (a note).
-function readWords(text as string, clips as object) as object
+' "p", "h" (a heading), "n" (a note), "i" (a picture: ONE WORD WITH NO TEXT, { img its path in the
+' book, alt the words for it }, on a line of its own as in EpubReader). `folder`: the chapter's.
+function readWords(text as string, clips as object, folder as string) as object
     if m.blockNames = invalid
         m.blockNames = { p: 1, h1: 2, h2: 2, h3: 2, h4: 2, h5: 2, h6: 2, li: 1, blockquote: 1, div: 1, pre: 1, dd: 1, dt: 1, figcaption: 1, td: 1, th: 1, section: 1, aside: 3, header: 1, footer: 1, article: 1, tr: 1, caption: 1, table: 1, body: 1 }
         m.skipNames = { head: 1, script: 1, style: 1, title: 1 }
@@ -278,7 +295,10 @@ function readWords(text as string, clips as object) as object
     joined = false
     soft = Chr(173)
     first = true
-    for each piece in piecesOf(text)
+    pieces = piecesOf(text)
+    turn = -1
+    for each piece in pieces
+        turn++
         at = Instr(1, piece, ">")
         if first
             first = false
@@ -317,6 +337,35 @@ function readWords(text as string, clips as object) as object
                     if name = "br"
                         newLine = true
                         joined = false
+                    end if
+                    if skipping = 0 and (name = "img" or name = "image")
+                        c = here.c
+                        id = attr(tag, "id")
+                        if id <> "" and ids[id] <> invalid then c = ids[id]
+                        alt = tidy(attr(tag, "alt"))
+                        src = attr(tag, "src")
+                        if name = "image"
+                            src = attr(tag, "xlink:href")
+                            if src = "" then src = attr(tag, "href")
+                        end if
+                        if Len(alt) = 1 and LCase(alt) <> UCase(alt) and wordFollows(pieces, turn)
+                            ' (a chapter's first letter, drawn: the letter, joined to the rest of its word)
+                            if fresh
+                                blocks.Push(here.k)
+                                fresh = false
+                                newLine = false
+                                joined = false
+                            end if
+                            words.Push({ w: alt, c: c, s: 0, g: joined, n: newLine, b: blocks.Count() - 1 })
+                            newLine = false
+                            joined = true
+                        else if src <> "" and Left(src, 5) <> "data:" and Instr(1, src, "://") = 0
+                            blocks.Push("i")
+                            words.Push({ w: "", c: c, s: 0, g: false, n: false, b: blocks.Count() - 1, img: resolvePath(src, folder), alt: alt })
+                            fresh = true
+                            newLine = false
+                            joined = false
+                        end if
                     end if
                     if block <> invalid then fresh = true
                     if Right(tag, 1) <> "/" and emptyNames[name] = invalid

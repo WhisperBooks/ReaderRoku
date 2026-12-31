@@ -19,6 +19,12 @@ sub soundInit(node as object)
     ' which of its files is heard, of a sound of many (0: the first it was given)
     m.item = 0
     m.many = false
+    ' what is to be taken off the places said, s: not 0 when Roku counts on from one file into the next
+    m.past = 0
+    m.rawWas = 0
+    m.turned = false
+    m.rawAge = CreateObject("roTimespan")
+    m.followed = false
     m.audio.observeField("contentIndex", "onSoundItem")
     m.audio.notificationInterval = 0.5
     m.audio.observeField("state", "onSoundState")
@@ -32,6 +38,8 @@ sub soundPlay(url as dynamic, format as string, at as double)
     content = CreateObject("roSGNode", "ContentNode")
     first = content
     m.many = Type(url) = "roArray"
+    m.past = 0
+    m.turned = false
     m.item = 0
     if m.many
         for each address in url
@@ -98,6 +106,10 @@ sub onSoundItem()
     n = m.audio.contentIndex
     if not m.many or n < 0 or n = m.item then return
     m.item = n
+    m.turned = true
+    ' (behind the screensaver nobody listened: the place said last may be of long ago)
+    m.followed = m.rawAge.TotalMilliseconds() < 5000
+    m.turnedFor = CreateObject("roTimespan")
     ' (from its beginning, until it says a place of its own)
     m.base = 0.0
     m.sound = false
@@ -132,7 +144,19 @@ end sub
 ' It says where it is. ONE THAT WAS SENT ELSEWHERE SAYS ITS OLD PLACE ONCE MORE (seen, zip 02:
 ' "0:24" after it was sent to 0:34): not listened to until its buffer was filled anew.
 sub onSoundPosition()
-    place = m.audio.position
+    raw = m.audio.position
+    if m.turned
+        ' ANOTHER FILE: does its time begin at 0, or go on from the one before? The old place may be
+        ' said once more, so one that is not lower is believed only after a while
+        if m.followed and raw >= m.rawWas and m.turnedFor.TotalMilliseconds() < 2500 then return
+        m.turned = false
+        m.past = 0
+        if m.followed and raw >= m.rawWas then m.past = m.rawWas
+        print "sound: Roku says "; clockWords(raw); " of "; clockWords(m.audio.duration); " in this file, the one before ended at "; clockWords(m.rawWas)
+    end if
+    m.rawWas = raw
+    m.rawAge.Mark()
+    place = raw - m.past
     if m.seeking > 0 and m.asked.TotalMilliseconds() < 6000 then return
     m.seeking = 0
     if place <= 0 and not m.sound then return

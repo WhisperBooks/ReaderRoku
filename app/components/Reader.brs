@@ -23,12 +23,15 @@ sub init()
     m.forgetAt = ""
     ' the text's size in a book, as it was left
     m.sizeAt = -1
+    ' the screensaver stays away while an audiobook plays, as it was left
+    m.stayOn = false
 
     m.serverList.observeField("itemSelected", "onServer")
     m.bookList.observeField("itemSelected", "onBook")
     m.bookList.observeField("itemFocused", "onNear")
     m.covers = CreateObject("roSGNode", "CoverTask")
     m.covers.observeField("said", "onCover")
+    m.covers.observeField("lengths", "onLengths")
     m.link = CreateObject("roSGNode", "LinkTask")
     m.link.observeField("said", "onSaid")
     m.link.control = "RUN"
@@ -198,6 +201,7 @@ sub onSaid()
             end if
         end for
         m.sizeAt = said.size
+        m.stayOn = said.stayOn
         if said.servers.Count() = 0 then m.find.look = m.find.look + 1
         showServers()
     else if what = "pair"
@@ -366,10 +370,28 @@ sub onBook()
     if book.kind = "epub"
         if m.sizeAt >= 0 then m.player.sizeAt = m.sizeAt
         m.player.observeField("sizeAt", "onSize")
+    else
+        m.player.stayOn = m.stayOn
+        m.player.observeField("stayOn", "onStayOn")
     end if
+    if book.parts <> invalid then m.covers.measure = { book: book, from: placeFile(book) }
     m.top.appendChild(m.player)
     m.player.setFocus(true)
     m.player.book = book
+end sub
+
+' Which of its files a book is in.
+function placeFile(book as object) as integer
+    if book.place = invalid then return 0
+    if book.place.n < 0 or book.place.n >= book.parts.Count() then return 0
+    return book.place.n
+end function
+
+' The lengths of the open book's files.
+sub onLengths()
+    said = m.covers.lengths
+    if m.player = invalid then return
+    if m.player.book.path = said.path and m.player.hasField("lengths") then m.player.lengths = said.s
 end sub
 
 ' It wants an address to stream from.
@@ -407,11 +429,18 @@ sub onSize()
     m.link.ask = { what: "size", at: m.sizeAt }
 end sub
 
+' The screensaver's switch was turned: kept.
+sub onStayOn()
+    m.stayOn = m.player.stayOn
+    m.link.ask = { what: "stayOn", on: m.stayOn }
+end sub
+
 ' The player left.
 sub closePlayer()
     m.player.leave = true
     m.top.removeChild(m.player)
     m.player = invalid
+    m.covers.measure = {}
     m.covers.hold = false
     m.bookList.setFocus(true)
 end sub

@@ -50,9 +50,8 @@ holds 47820.
 
 ## Next
 
-1. What zip 08's log says (notes/Roku.md, TO SEE).
-2. Covers; folders of .mp3; pictures.
-3. The readers' own look and menu (Epubunum's ui-design-*.md, reader-menu.md).
+1. What zip 13's log says (notes/Roku.md, TO SEE).
+2. The readers' own look and menu (Epubunum's ui-design-*.md, reader-menu.md).
 
 Zip 01 (the first): THE TEXT AND THE SOUND. The owner 2026-12-30 15:19 "Roku is functional on
 1080 TV", 15:27 "USB" (powered by the TV's port), 15:42 "install test ran fine", 15:44 "light
@@ -179,4 +178,50 @@ README.md, notes/Roku.md. No package.
 - SEEN HERE (the simulator, bookmanagerd 86; the playlist a stand-in, files of 20 s): the list, covers, parts, jumps
   over a file's end and beginning, ended in part 3 and on from there, the book's end. NOT SEEN: Roku's playlist.
 
-Last number used: 10
+Zip 11 (on top of 10, 16ebf33): THE PARTS' OWN LENGTHS. New: source/mp3.brs. Changed: CoverTask, Player
+(.brs, .xml), Reader, LinkTask, sound.brs, manifest, README.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-30 21:14, of 1.0.10: "MP3 timings are wrong 4 is on 0.55 / 0.09"; 21:16 "I have no way to
+  guess how long a part is". Roku goes on to the next file by itself, and its `duration` stays an earlier file's.
+  It is believed for the first file of a list only.
+- THE LENGTHS: CoverTask (it stands idle while a book is open) reads each file's beginning, the one heard first,
+  from 5 s after the opening; kept as KEY.len beside the covers. Nothing is reckoned from sizes any more.
+- `position` over a change of file: whether it begins at 0 was not said by anybody: both are taken, and the log
+  says which ("sound: Roku says .. of .. in this file, the one before ended at ..").
+- The page has the time in the whole book, once all lengths are known.
+- SEEN HERE: seven kinds of .mp3 against ffprobe, the same to 0.03 s; the simulator with a player whose length is always
+  the first file's. NOT SEEN: Roku.
+- HIS CARD, the same evening: 76 books listed (468 .mp3 files in 14 of them); a library paired in the run had its
+  covers at once (1.0.10).
+
+Zip 12 (on top of 11): HELD KEYS, SHORT PARTS, THE SCREENSAVER'S SWITCH. Changed: Player (.brs, .xml), Reader, LinkTask,
+manifest, README.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-31 13:23, of 1.0.11: "Sounds normal when starting new part"; "After home restarts at exact location
+  correctly"; "If the part skipped is < 10s it is skipped entirely - part 5 of Clown Town does this"; "Positioning with
+  Right/Left would be easier if holding the key down repeated"; "If we can stop the ScreenSaver when playing audiobooks
+  we should make it a toggle as you may want to watch the position".
+- NO STEP PASSES OVER A WHOLE PART: over a part's end is the next one's beginning, always.
+- HELD: Roku tells a key once and its letting go. A timer, 0.5 s, then five a second: x 1, x 3 from the 9th, x 6 from the
+  21st. The player goes there when it is let go.
+- THE SCREENSAVER: a Video node's disableScreenSaver, as on the page (34 minutes seen there). Kept (settings, stayOn).
+  In a MENU, and OK opens it now, as on the page: * CANNOT BE THE KEY, Roku keeps it while a sound plays (17:38, zip 05).
+- SEEN HERE (the simulator, bookmanagerd 86, parts of 40, 70, 9, 55, 45 s): steps, both ways; held, let go, OK while one is
+  held; the menu; the switch over a start. NOT SEEN: Roku's screensaver, a real remote's letting go.
+
+Zip 13 (on top of 12): THE PICTURES IN A BOOK. New: source/picture.brs (pictureKind out of CoverTask; a file's size
+from its first bytes). Changed: epub.brs, BookTask, BookPage, CoverTask (.brs, .xml), manifest, README.md, CLAUDE.md,
+notes/Roku.md. No package.
+- THE OWNER 2026-12-31 13:46 "Everything in Roku12 works"; 13:54 "Next".
+- A PICTURE IS A WORD WITH NO TEXT in a block of its own ("i"), so clips, sentences and pages stay as they were. One
+  with a clip of its own is lit by its edge.
+- In the middle of its line as in EpubReader; up to twice its own size here (a text is larger too). THE SOUND TURNS TO
+  PAGES THAT HAVE WORDS: in a chapter with sound a picture is 560 high at most, so that lines fit beside it on its page.
+  Up to three that follow each other are one row.
+- A FIRST LETTER THAT IS DRAWN (alt of one letter, and the word goes on right after it) is that letter in the text.
+- Lines on nothing (.png, .gif, .webp that are clear) are on a paper colour: black on this dark page was nothing.
+- Kept in cachefs:/pictures by the book's and its own path.
+- LIMITS: .svg not drawn (its words instead); a small picture within a line breaks it; more than one row of pictures at a
+  chapter's end can be a page the sound passes over.
+- SEEN HERE (the simulator, a made book): each kind, 3200 x 2400, a run of three, the cover's page, one not in the book,
+  four sizes of text; a book without pictures the same as in 12, dot for dot. NOT SEEN: Roku's own loading.
+
+Last number used: 13

@@ -213,13 +213,36 @@ sub showPage(at as integer)
     m.note.text = ""
     nodes = []
     for each word in page.words
-        node = CreateObject("roSGNode", "SimpleLabel")
-        node.fontUri = m.files[word.s]
-        node.fontSize = word.p
-        node.color = "0xD8D8D8FF"
-        node.text = word.w
-        node.translation = [word.x, word.y]
-        nodes.Push(node)
+        if word.pic = invalid
+            node = CreateObject("roSGNode", "SimpleLabel")
+            node.fontUri = m.files[word.s]
+            node.fontSize = word.p
+            node.color = "0xD8D8D8FF"
+            node.text = word.w
+            node.translation = [word.x, word.y]
+            nodes.Push(node)
+        else
+            ' (black lines on nothing were made for paper)
+            if word.clear
+                paper = CreateObject("roSGNode", "Rectangle")
+                paper.color = "0xE8E4DAFF"
+                paper.width = word.d + 24
+                paper.height = word.h
+                paper.translation = [word.x - 12, word.y]
+                nodes.Push(paper)
+            end if
+            node = CreateObject("roSGNode", "Poster")
+            ' (made small as it is loaded: a page's scan is larger than Roku takes)
+            node.loadDisplayMode = "limitSize"
+            node.loadWidth = word.d
+            node.loadHeight = word.h
+            node.width = word.d
+            node.height = word.h
+            node.translation = [word.x, word.y]
+            node.observeField("loadStatus", "onPicture")
+            node.uri = word.pic
+            nodes.Push(node)
+        end if
     end for
     m.page.appendChildren(nodes)
     m.pageAt = at
@@ -229,8 +252,13 @@ sub showPage(at as integer)
         print "page: THE FIRST PAGE after "; m.clockAll.TotalMilliseconds(); " ms"
         m.clockAll = invalid
     end if
-    print "page: chapter "; m.n + 1; ", page "; at + 1; " - "; nodes.Count(); " words drawn in "; clock.TotalMilliseconds(); " ms"
+    print "page: chapter "; m.n + 1; ", page "; at + 1; " - "; nodes.Count(); " words and pictures drawn in "; clock.TotalMilliseconds(); " ms"
     showStatus()
+end sub
+
+' A picture came, or did not.
+sub onPicture(event as object)
+    if event.GetData() = "failed" then print "page: a picture was NOT shown: "; Right(event.GetRoSGNode().uri, 12)
 end sub
 
 ' The line under the page.

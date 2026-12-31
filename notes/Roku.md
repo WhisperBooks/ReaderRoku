@@ -94,10 +94,43 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
 - Audio node: contentIsPlaylist - its content's children are played in sequence; contentIndex says which. Nothing
   there about the state between two, a gap, or playStart in a playlist.
 
-## TO SEE, by zip 10
+## SEEN, by zip 10 (2026-12-30, 20:23 - 21:14)
 
-1. "player: file N of M begins": does Roku go on by itself; the gap; behind its screensaver too?
-2. A place in the middle of a part: "at once", or "Roku passes over a place given with a sound".
-3. The Hobbit's cover read anew: how long (only where cachefs lost it).
-4. A library paired in the run: its covers at once.
+- A PLAYLIST GOES ON BY ITSELF from file to file: the fourth was shown. Its `duration` is not the file's that is heard:
+  0:55 / 0:09 in the fourth.
+- Eight covers in 7.8 s from a library paired in the run; an .m4b's in 1.05 s (5.7 s at 16 bytes a call).
+
+## TO SEE, by zip 11
+
+1. "lengths: N files, .. in all": right? How long does it take, and is the sound disturbed?
+2. "sound: Roku says .. of .. in this file": does the time begin at 0; the gap between two files.
+3. Behind the screensaver: the next file, and the place after it.
+4. A place in the middle of a part: "at once", or "Roku passes over a place given with a sound".
 5. A square cover: whole, not pulled.
+
+## SEEN, by zip 11 (2026-12-31, 13:23)
+
+- From one part to the next: "sounds normal". Behind the screensaver it plays on. Home, a start: "exact location".
+- "If the part skipped is < 10s it is skipped entirely - part 5 of Clown Town" (0:09): Right's 10 s went over it.
+- A key is told once, however long it is held.
+
+## TO SEE, by zip 12
+
+1. Clown Town, Right near the end of part 4: part 5's beginning.
+2. Left, Right, Rewind, Fast forward held: too fast, too slow? A letting go is told ("player: to ..")?
+3. The menu's Screensaver off: none after 10 minutes; On again: it comes. The same after a start of the app.
+
+## SEEN, by zip 12 (2026-12-31, 13:46)
+
+- "Everything in Roku12 works": a held key and its letting go, part 5 of Clown Town, the screensaver's switch.
+
+## Read for zip 13
+
+- Poster: .jpg, .png, .gif (its first picture), .webp. loadDisplayMode "limitSize" with loadWidth and loadHeight: made
+  no larger than that as it is loaded.
+
+## TO SEE, by zip 13
+
+1. A book with pictures: sharp enough, large enough? How long until one is there when its page is turned to?
+2. "book: chapter N at size .. - pages, all in .. ms": how much later than before, and does the first page wait?
+3. "page: a picture was NOT shown".

@@ -16,6 +16,8 @@ end function
 sub work()
     port = CreateObject("roMessagePort")
     m.top.observeField("books", port)
+    m.top.observeField("measure", port)
+    m.measuring = invalid
     pairsBegin()
     m.files = CreateObject("roFileSystem")
     CreateDirectory("cachefs:/covers")
@@ -31,9 +33,17 @@ sub work()
         if m.missed.Count() > 0 and m.rounds < 4 then wait_ = 15000
         if m.left_ > 0 then wait_ = 1
         if m.left_ > 0 and m.top.hold then wait_ = 500
+        ' (the open book's lengths before any cover, a little apart: its sound comes from there too)
+        if m.measuring <> invalid then wait_ = m.measuring.pause
         msg = Wait(wait_, port)
         if Type(msg) = "roSGNodeEvent"
-            begin(msg.GetData())
+            if msg.GetField() = "measure"
+                measureBegin(msg.GetData())
+            else
+                begin(msg.GetData())
+            end if
+        else if m.measuring <> invalid
+            measureOne()
         else if m.left_ > 0 and not m.top.hold
             nextBook()
         else if m.left_ = 0 and m.missed.Count() > 0 and not m.top.hold
@@ -213,14 +223,74 @@ function coverOf(book as object, key as string) as object
     return facts
 end function
 
-' What a file's first bytes say it is: ".jpg", ".png", ".webp", ".gif"; "": no picture.
-function pictureKind(file as string) as string
-    b = CreateObject("roByteArray")
-    if not b.ReadFile(file, 0, 12) then return ""
-    if b.Count() < 12 then return ""
-    if b[0] = 255 and b[1] = 216 and b[2] = 255 then return ".jpg"
-    if b[0] = 137 and b[1] = 80 and b[2] = 78 and b[3] = 71 then return ".png"
-    if b[0] = 82 and b[1] = 73 and b[2] = 70 and b[3] = 70 and b[8] = 87 and b[9] = 69 then return ".webp"
-    if b[0] = 71 and b[1] = 73 and b[2] = 70 then return ".gif"
-    return ""
-end function
+' The lengths of an open book's files are wanted: those kept are said at once.
+sub measureBegin(ask as object)
+    m.measuring = invalid
+    book = ask.book
+    if book = invalid or book.parts = invalid then return
+    file = "cachefs:/covers/" + coverKey(book) + ".len"
+    count = book.parts.Count()
+    s = []
+    if m.files.Exists(file)
+        kept = ParseJson(ReadAsciiFile(file))
+        if Type(kept) = "roAssociativeArray"
+            if Type(kept.s) = "roArray" and numberOf(kept.total) = book.total and kept.s.Count() = count then s = kept.s
+        end if
+    end if
+    if s.Count() = count
+        m.top.lengths = { path: book.path, s: s }
+        return
+    end if
+    for i = 1 to count
+        s.Push(0)
+    end for
+    pairsAgain()
+    ' the one that is heard, the next, the one before, then the others on and round
+    order = [ask.from, (ask.from + 1) mod count]
+    if ask.from > 0 and count > 2 then order.Push(ask.from - 1)
+    for i = 2 to count - 1
+        n = (ask.from + i) mod count
+        if n <> ask.from - 1 or ask.from = 0 then order.Push(n)
+    end for
+    ' (the sound's own start first: it is not to wait for this)
+    m.measuring = { book: book, file: file, s: s, order: order, at: 0, bad: 0, pause: 5000, clock: CreateObject("roTimespan") }
+end sub
+
+' One file's length read.
+sub measureOne()
+    w = m.measuring
+    w.pause = 100
+    if m.sessions[w.book.server.id] = invalid
+        if proveAnywhere(w.book.server) <> ""
+            w.bad++
+            w.pause = 5000
+            if w.bad > 5 then m.measuring = invalid
+            return
+        end if
+    end if
+    n = w.order[w.at]
+    part = w.book.parts[n]
+    size& = part.size
+    m.book = { server: w.book.server, library: w.book.library, path: part.path }
+    m.unread = false
+    long = mp3Length(size&)
+    if m.unread = true
+        w.bad++
+        w.pause = 3000
+        if w.bad > 5 then m.measuring = invalid
+        return
+    end if
+    w.s[n] = long
+    w.at++
+    if w.at = 1 or w.at mod 4 = 0 or w.at = w.order.Count() then m.top.lengths = { path: w.book.path, s: w.s }
+    if w.at < w.order.Count() then return
+    WriteAsciiFile(w.file, FormatJson({ total: w.book.total, s: w.s }))
+    sum = 0
+    unknown = 0
+    for each one in w.s
+        sum += one
+        if one <= 0 then unknown++
+    end for
+    print "lengths: "; w.s.Count(); " files, "; clockWords(sum); " in all, "; unknown; " not found, in "; w.clock.TotalMilliseconds() - 5000; " ms"
+    m.measuring = invalid
+end sub

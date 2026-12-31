@@ -13,10 +13,14 @@
     <field id="want" type="assocarray" alwaysNotify="true" />
     <!-- What the server is to be told: playing, paused or stopped. -->
     <field id="heard" type="string" alwaysNotify="true" />
+    <!-- A book of many files: how long each is, s; 0 not known. -->
+    <field id="lengths" type="array" alwaysNotify="true" onChange="onLengths" />
     <!-- The file that is heard. -->
     <field id="path" type="string" />
-    <!-- Where the book is, to be kept: { n file, c 0, t seconds, length, rate bytes a second }, or { over: true }. -->
+    <!-- Where the book is, to be kept: { n file, c 0, t seconds, length, lengths of all the files }, or { over: true }. -->
     <field id="place" type="assocarray" alwaysNotify="true" />
+    <!-- Roku's screensaver stays away while it plays: the menu's switch. -->
+    <field id="stayOn" type="boolean" value="false" onChange="onStayOn" />
     <!-- Words in place of the state (why there is no sound). -->
     <field id="words" type="string" onChange="onWords" />
     <!-- Set to true: the sound ends, the screen goes. -->
@@ -36,8 +40,11 @@
     <Rectangle id="bar" translation="[160, 600]" width="0" height="10" color="0xFFBE2EFF" />
     <Label id="time" translation="[160, 634]" width="1000" font="font:MediumSystemFont" color="0xFFFFFFFF" />
     <Label id="state" translation="[760, 634]" width="1000" horizAlign="right" font="font:MediumSystemFont" color="0xFFBE2EFF" />
-    <Label id="keys" translation="[160, 980]" width="1600" font="font:SmallestSystemFont" color="0x9FB2C6FF" text="OK play / pause     Left Right 10 s     Rewind Fast forward 1 min     Back the books" />
+    <Label id="keys" translation="[160, 940]" width="1600" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0x9FB2C6FF" />
     <Audio id="audio" />
+    <!-- (never plays: the screensaver is a Video node's to hold off) -->
+    <Video id="awake" visible="false" width="0" height="0" enableUI="false" />
+    <Timer id="hold" />
     <Timer id="keep" duration="15" repeat="true" />
     <Timer id="settle" duration="0.45" />
     <Timer id="second" duration="0.5" repeat="true" />

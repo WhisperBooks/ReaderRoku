@@ -12,12 +12,13 @@ sub init()
     m.aimPart = 0
     m.resumeAt = 0.0
     m.from = 0
-    ' the book's files (one, as a rule), their names, their lengths (s) as far as they were heard, and the
-    ' bytes a second of the last
+    ' the book's files (one, as a rule), their names, their lengths (s, read by CoverTask; 0 not known), and
+    ' the length Roku says. ITS WORD IS GOOD FOR THE FIRST FILE IT WAS GIVEN ONLY: of the fourth it said
+    ' the length of one before (0:55 / 0:09, seen by zip 10)
     m.parts = []
     m.names = [""]
-    m.lengths = {}
-    m.rate = 0.0
+    m.lengths = []
+    m.firstLong = 0.0
     m.told = ""
     m.toldPart = -1
     ' an address was asked for and is not here yet
@@ -26,6 +27,14 @@ sub init()
     m.over = false
     m.heardFor = CreateObject("roTimespan")
     m.nextNote = 300
+    ' the arrow held down ("": none), its timer, and how often that has moved the place
+    m.held = ""
+    m.holds = 0
+    m.hold = m.top.findNode("hold")
+    m.hold.observeField("fire", "onHold")
+    m.awake = m.top.findNode("awake")
+    ' the menu, while it is open
+    m.menu = invalid
     m.top.findNode("settle").observeField("fire", "onSettle")
     m.top.findNode("second").observeField("fire", "show")
     m.top.findNode("keep").observeField("fire", "onKeep")
@@ -42,8 +51,8 @@ sub onBook()
     if book.parts <> invalid
         m.parts = book.parts
         m.names = partNames(m.parts)
-        m.top.findNode("keys").text = "OK play / pause     Left Right 10 s     Rewind Fast forward 1 min     Up Down a part     Back the books"
     end if
+    showKeys()
     ' (on from where it was left)
     if book.place <> invalid
         if book.place.n > 0 and book.place.n < m.parts.Count() then m.from = book.place.n
@@ -56,6 +65,67 @@ sub onBook()
     askAddress(false)
 end sub
 
+' What the keys do.
+sub showKeys()
+    text = "OK the menu     Play / Pause     Left Right 10 s     Rewind Fast forward 1 min     hold them to keep going" + Chr(10)
+    if m.parts.Count() > 1 then text += "Up Down a part     "
+    m.top.findNode("keys").text = text + "Back the books"
+end sub
+
+' The screensaver held off or let come. It may always come over a sound that stands.
+sub onStayOn()
+    m.awake.disableScreenSaver = m.top.stayOn and m.audio.state = "playing"
+    if m.menu <> invalid then fillMenu()
+end sub
+
+' The menu opened, Play / Pause chosen (* cannot be it: while a sound plays Roku keeps that key).
+sub openMenu()
+    m.menu = m.top.createChild("MenuPanel")
+    m.menu.title = m.top.book.title
+    fillMenu()
+end sub
+
+' The menu's rows.
+sub fillMenu()
+    play = "Play"
+    if m.audio.state = "playing" then play = "Pause"
+    saver = "On"
+    if m.top.stayOn then saver = "Off while it plays"
+    m.menu.rows = [{ key: "play", text: play }, { key: "saver", text: "Screensaver", value: saver }]
+end sub
+
+' The menu closed.
+sub closeMenu()
+    if m.menu = invalid then return
+    m.top.removeChild(m.menu)
+    m.menu = invalid
+end sub
+
+' A key while the menu is open.
+sub menuKey(key as string)
+    row = m.menu.chosen
+    if key = "back"
+        closeMenu()
+    else if key = "up"
+        m.menu.move = -1
+    else if key = "down"
+        m.menu.move = 1
+    else if key = "play"
+        closeMenu()
+        playOrPause()
+    else if row = "saver" and (key = "OK" or key = "left" or key = "right")
+        m.top.stayOn = not m.top.stayOn
+        if m.top.stayOn
+            print "player: the screensaver stays away while it plays"
+        else
+            print "player: the screensaver may come"
+        end if
+    else if key = "OK"
+        closeMenu()
+        playOrPause()
+    end if
+end sub
+
 ' Which of the files is heard.
 function partNow() as integer
     n = m.from + m.item
@@ -63,14 +133,20 @@ function partNow() as integer
     return n
 end function
 
-' A file's length, s: as it was heard, else reckoned from its size, a little short (nothing is to be
-' sent behind its end); 0: not known.
+' A file's length, s; 0: not known.
 function lengthOf(n as integer) as double
-    known = m.lengths[n.ToStr()]
-    if known <> invalid then return known
-    if m.rate <= 0 then return 0.0
-    return 0.98 * m.parts[n].size / m.rate
+    if n < m.lengths.Count()
+        if m.lengths[n] > 0 then return m.lengths[n]
+    end if
+    if n = m.from then return m.firstLong
+    return 0.0
 end function
+
+' The files' lengths were read, all or some.
+sub onLengths()
+    m.lengths = m.top.lengths
+    show()
+end sub
 
 ' A place in words, for the log.
 function placeWords(n as integer, at as double) as string
@@ -87,11 +163,11 @@ end sub
 ' A place, to be kept; the last seconds of the last file are the book's end.
 sub keepAt(n as integer, at as double)
     length = lengthOf(n)
-    if length <= 0 then return
-    if n = m.parts.Count() - 1 and at > length - 5
+    if length <= 0 and m.parts.Count() < 2 then return
+    if n = m.parts.Count() - 1 and length > 0 and at > length - 5
         m.top.place = { over: true }
     else
-        m.top.place = { n: n, c: 0, t: Int(at), length: Int(length), rate: m.rate }
+        m.top.place = { n: n, c: 0, t: Int(at), length: Int(length), lengths: m.lengths }
     end if
 end sub
 
@@ -138,6 +214,8 @@ end sub
 
 ' The sound's state changed (sound.brs).
 sub soundChanged(state as string)
+    if m.menu <> invalid then fillMenu()
+    if state <> "buffering" then m.awake.disableScreenSaver = m.top.stayOn and state = "playing"
     if state = "playing"
         tell("playing")
         m.top.findNode("keep").control = "start"
@@ -174,11 +252,7 @@ end sub
 sub soundPlaced()
     m.tries = 0
     n = partNow()
-    length = m.audio.duration
-    if length > 0
-        m.lengths[n.ToStr()] = length
-        m.rate = m.parts[n].size / length
-    end if
+    if m.item = 0 and m.audio.duration > 0 then m.firstLong = m.audio.duration
     if m.heardFor.TotalSeconds() > m.nextNote
         print "player: still playing at "; placeWords(n, m.base)
         m.nextNote = m.heardFor.TotalSeconds() + 300
@@ -193,6 +267,19 @@ sub soundItem()
     show()
 end sub
 
+' Where that is in the whole book, once every file's length is known.
+function wholeWords(n as integer, at as double) as string
+    if m.lengths.Count() <> m.parts.Count() then return ""
+    before = at
+    sum = 0
+    for i = 0 to m.lengths.Count() - 1
+        if m.lengths[i] <= 0 then return ""
+        if i < n then before += m.lengths[i]
+        sum += m.lengths[i]
+    end for
+    return "  -  " + clockWords(before) + " of " + clockWords(sum) + " in all"
+end function
+
 ' The place, the length, the state.
 sub show()
     n = partNow()
@@ -202,15 +289,17 @@ sub show()
         at = m.aim
     end if
     length = lengthOf(n)
-    m.top.findNode("time").text = clockWords(at) + " / " + clockWords(length)
-    if length > 0
-        part = at / length
-        if part > 1 then part = 1
-        m.top.findNode("bar").width = Int(1600 * part)
-    end if
+    text = clockWords(at)
+    if length > 0 then text += " / " + clockWords(length)
+    m.top.findNode("time").text = text
+    part = 0
+    if length > 0 then part = at / length
+    if part > 1 then part = 1
+    m.top.findNode("bar").width = Int(1600 * part)
     if m.parts.Count() > 1
         text = "Part " + (n + 1).ToStr() + " of " + m.parts.Count().ToStr()
         if m.names[n] <> "" then text += "  -  " + m.names[n]
+        text += wholeWords(n, at)
         m.top.findNode("part").text = text
     end if
     state = m.audio.state
@@ -247,11 +336,13 @@ sub onSettle()
         if m.waiting
             m.base = at
             m.resumeAt = at
-        else
+            return
+        else if m.past = 0
             soundTo(at)
+            return
         end if
-        return
     end if
+    if n <> m.from then m.firstLong = 0.0
     m.from = n
     m.item = 0
     m.base = at
@@ -263,29 +354,32 @@ sub onSettle()
     askAddress(false)
 end sub
 
-' So many seconds on; presses that follow each other are one way. Over a file's end into the next,
-' over its beginning into the one before.
+' So many seconds on; presses that follow each other are one way. Over a file's end to the beginning
+' of the next, over its beginning into the one before. NEVER OVER A WHOLE FILE: one of 9 s was passed
+' over by 10 s (seen, zip 11).
 sub moveBy(seconds as integer)
+    if m.first then return
     if m.aim < 0
         m.aimPart = partNow()
         m.aim = heardAt()
     end if
-    if lengthOf(m.aimPart) <= 0
-        m.aim = -1.0
-        return
-    end if
+    ' (a file whose length is not known yet is not left this way)
     at = m.aim + seconds
     while at < 0 and m.aimPart > 0
+        if lengthOf(m.aimPart - 1) <= 0 then exit while
         m.aimPart--
         at += lengthOf(m.aimPart)
+        if at < 0 then at = 0.0
     end while
     if at < 0 then at = 0.0
-    while m.aimPart < m.parts.Count() - 1
-        if at < lengthOf(m.aimPart) then exit while
-        at -= lengthOf(m.aimPart)
+    if m.aimPart < m.parts.Count() - 1 and lengthOf(m.aimPart) > 0 and at >= lengthOf(m.aimPart)
+        at = 0.0
         m.aimPart++
-    end while
-    if at > lengthOf(m.aimPart) - 5 then at = lengthOf(m.aimPart) - 5
+    end if
+    ' (the book's last seconds are left to be heard)
+    rest = 1
+    if m.aimPart = m.parts.Count() - 1 then rest = 5
+    if lengthOf(m.aimPart) > 0 and at > lengthOf(m.aimPart) - rest then at = lengthOf(m.aimPart) - rest
     if at < 0 then at = 0.0
     m.aim = at
     settleSoon()
@@ -308,12 +402,60 @@ sub movePart(way as integer)
     settleSoon()
 end sub
 
-' The arrows were pressed: it goes there when they rest.
+' The arrows were pressed: it goes there when they rest (not while one is held).
 sub settleSoon()
     settle = m.top.findNode("settle")
     settle.control = "stop"
-    settle.control = "start"
+    if m.held = "" then settle.control = "start"
     show()
+end sub
+
+' An arrow's way, so many times over.
+sub goBy(key as string, times as integer)
+    if key = "left"
+        moveBy(-10 * times)
+    else if key = "right"
+        moveBy(10 * times)
+    else if key = "rewind"
+        moveBy(-60 * times)
+    else if key = "fastforward"
+        moveBy(60 * times)
+    else if key = "up"
+        movePart(-1)
+    else if key = "down"
+        movePart(1)
+    end if
+end sub
+
+' AN ARROW IS HELD (Roku says a key once, however long it is down): five times a second, further each
+' time from the second second on, and again from the fourth. Parts two a second.
+sub onHold()
+    if m.held = "" then return
+    m.holds++
+    ' (a letting go that nobody told)
+    if m.holds > 600
+        letGo()
+        return
+    end if
+    if m.held = "up" or m.held = "down"
+        m.hold.duration = 0.5
+        goBy(m.held, 1)
+    else
+        m.hold.duration = 0.2
+        times = 1
+        if m.holds > 8 then times = 3
+        if m.holds > 20 then times = 6
+        goBy(m.held, times)
+    end if
+    m.hold.control = "start"
+end sub
+
+' The arrow is let go: the player goes there.
+sub letGo()
+    if m.held = "" then return
+    m.held = ""
+    m.hold.control = "stop"
+    if m.aim >= 0 then settleSoon()
 end sub
 
 ' The book is left.
@@ -323,39 +465,52 @@ sub onLeave()
     m.top.findNode("second").control = "stop"
     m.top.findNode("settle").control = "stop"
     m.top.findNode("keep").control = "stop"
+    m.held = ""
+    m.hold.control = "stop"
+    m.awake.disableScreenSaver = false
     if m.audio.state <> "finished" then onKeep()
     soundEnd()
     tell("stopped")
 end sub
 
-' A key of the remote; Back is the screen's behind it.
+' It plays, or stands.
+sub playOrPause()
+    state = m.audio.state
+    if state = "playing"
+        m.audio.control = "pause"
+    else if state = "paused"
+        m.audio.control = "resume"
+    else if state = "finished" or state = "stopped" or state = "error"
+        m.tries = 0
+        m.asked.Mark()
+        m.state.text = "Starting"
+        askAddress(true)
+    end if
+end sub
+
+' A key of the remote; Back is the screen's behind it, unless the menu is open.
 function onKeyEvent(key as string, press as boolean) as boolean
+    if m.menu <> invalid
+        if press then menuKey(key)
+        return true
+    end if
     if key = "back" then return false
-    if not press then return true
-    if key = "OK" or key = "play"
-        state = m.audio.state
-        if state = "playing"
-            m.audio.control = "pause"
-        else if state = "paused"
-            m.audio.control = "resume"
-        else if state = "finished" or state = "stopped" or state = "error"
-            m.tries = 0
-            m.asked.Mark()
-            m.state.text = "Starting"
-            askAddress(true)
-        end if
-    else if key = "left"
-        moveBy(-10)
-    else if key = "right"
-        moveBy(10)
-    else if key = "up"
-        movePart(-1)
-    else if key = "down"
-        movePart(1)
-    else if key = "rewind"
-        moveBy(-60)
-    else if key = "fastforward"
-        moveBy(60)
+    if not press
+        if key = m.held then letGo()
+        return true
+    end if
+    if key = "OK"
+        letGo()
+        openMenu()
+    else if key = "play"
+        playOrPause()
+    else if key = "left" or key = "right" or key = "rewind" or key = "fastforward" or key = "up" or key = "down"
+        m.held = key
+        m.holds = 0
+        goBy(key, 1)
+        m.hold.control = "stop"
+        m.hold.duration = 0.5
+        m.hold.control = "start"
     end if
     return true
 end function
