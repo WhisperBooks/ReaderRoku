@@ -20,7 +20,7 @@ sub work()
     m.measuring = invalid
     pairsBegin()
     m.files = CreateObject("roFileSystem")
-    CreateDirectory("cachefs:/covers")
+    if not m.files.Exists("cachefs:/covers") then CreateDirectory("cachefs:/covers")
     m.books = []
     m.done = []
     m.missed = []
@@ -211,7 +211,7 @@ function coverOf(book as object, key as string) as object
         facts.file = "cachefs:/covers/" + key + kind
         stat = m.files.Stat(part)
         if stat.size <> invalid then size = stat.size
-        if not CopyFile(part, facts.file)
+        if not keepFile(part, facts.file, {})
             print "covers: no room to keep one"
             facts.file = ""
         end if

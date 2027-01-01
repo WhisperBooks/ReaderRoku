@@ -134,3 +134,8 @@ Read 2026-12-30, on developer.roku.com unless said otherwise.
 1. A book with pictures: sharp enough, large enough? How long until one is there when its page is turned to?
 2. "book: chapter N at size .. - pages, all in .. ms": how much later than before, and does the first page wait?
 3. "page: a picture was NOT shown".
+
+## TO SEE, by zip 14
+
+1. Pictures about 400 dots wide at up to three times their size: large enough, or too soft?
+2. "pictures: no room", "book: no room for a picture": how much cachefs: holds on a real Roku.

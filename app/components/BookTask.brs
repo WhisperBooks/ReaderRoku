@@ -30,7 +30,14 @@ sub work()
     m.pics = CreateObject("roAssociativeArray")
     m.pics.SetModeCaseSensitive()
     m.files = CreateObject("roFileSystem")
-    CreateDirectory("cachefs:/pictures")
+    if not m.files.Exists("cachefs:/pictures") then CreateDirectory("cachefs:/pictures")
+    ' their files; and those for which there was no room there: the last book's go
+    m.mine = CreateObject("roAssociativeArray")
+    m.mine.SetModeCaseSensitive()
+    m.loose = 0
+    for each one in m.files.GetDirectoryListing("tmp:/")
+        if Left(one, 6) = "loose-" then DeleteFile("tmp:/" + one)
+    end for
     first = m.top.ask
     if first <> invalid then doAsked(first)
     while true
@@ -177,7 +184,11 @@ end function
 ' be shown.
 function pictureOf(path as string) as object
     pic = m.pics[path]
-    if pic <> invalid then return pic
+    ' (Roku may throw away what lies in cachefs:)
+    if pic <> invalid
+        if pic.file = "" or m.files.Exists(pic.file) then return pic
+        m.pics.Delete(path)
+    end if
     pic = { file: "", w: 0, h: 0, clear: false }
     b = CreateObject("roByteArray")
     b.FromAsciiString(m.book.library + "/" + m.book.path + "/" + m.book.size.ToStr().Trim() + "/" + path)
@@ -194,9 +205,14 @@ function pictureOf(path as string) as object
             kind = pictureKind(part)
             if kind = ""
                 print "book: "; path; " - no picture that Roku shows"
-            else if not CopyFile(part, name + kind)
-                print "book: no room to keep a picture"
-                kind = ""
+            else if not keepFile(part, name + kind, m.mine)
+                ' (in memory, until another book is opened)
+                m.loose++
+                name = "tmp:/loose-" + m.loose.ToStr()
+                if not CopyFile(part, name + kind)
+                    print "book: no room for a picture"
+                    kind = ""
+                end if
             end if
         else
             print "book: a picture - "; m.zipWhy
@@ -209,6 +225,7 @@ function pictureOf(path as string) as object
         size = pictureSize(name + kind, kind)
         if size.w > 0 and size.h > 0
             pic = { file: name + kind, w: size.w, h: size.h, clear: size.clear }
+            m.mine[pic.file] = true
         else
             print "book: "; path; " - its size was not found"
         end if
@@ -227,6 +244,54 @@ function picturesFrom(words as object, at as integer) as integer
     return till - at
 end function
 
+' Whether a page has words already; `sound`: words that are heard.
+function hasWords(page as object, sound as boolean) as boolean
+    for each word in page
+        if word.pic = invalid and (word.c >= 0 or not sound) then return true
+    end for
+    return false
+end function
+
+' How high the text from a word on is, until the next picture: a third of a page at most.
+function textAfter(words as object, blocks as object, from as integer, size as integer, wide as integer) as integer
+    high = 0
+    x = 0
+    block = -1
+    line = 0
+    style = 0
+    pointSize = size
+    for i = from to words.Count() - 1
+        word = words[i]
+        if word.img <> invalid then exit for
+        if word.b <> block or word.n
+            if word.b <> block
+                ' (the space before it, as in layOut)
+                if blocks[word.b] = "h" then high += Int(size * 1.2)
+                if block >= 0 and blocks[word.b] <> "h" and blocks[block] = "h" then high += Int(size * 0.6)
+            end if
+            block = word.b
+            pointSize = size
+            style = 0
+            if blocks[block] = "h"
+                pointSize = Int(size * 1.3)
+                style = 2
+            end if
+            line = Int(pointSize * 1.45)
+            high += line
+            x = 0
+            if blocks[block] = "p" then x = size
+        end if
+        width = widthOf(word.w, style, pointSize)
+        if x + width > wide
+            high += line
+            x = 0
+        end if
+        x += width + Int(pointSize / 4)
+        if high > 280 then return 280
+    end for
+    return high
+end function
+
 ' The pictures of one row from here on: up to three side by side, none that cannot be shown.
 function pictureRow(words as object, at as integer) as object
     row = []
@@ -240,13 +305,13 @@ function pictureRow(words as object, at as integer) as object
     return row
 end function
 
-' A picture's height in a row of this height: MADE FOR A PAGE HELD IN THE HAND, up to twice its size here.
+' A picture's height in a row of this height: MADE FOR A PAGE HELD IN THE HAND, up to three times its size here.
 function highOf(pic as object, high as integer) as integer
-    if pic.h * 2 < high then return pic.h * 2
+    if pic.h * 3 < high then return pic.h * 3
     return high
 end function
 
-' How high a row can be: it fits the width, and no picture is more than twice its size.
+' How high a row can be: it fits the width, and no picture is more than three times its size.
 function rowHeight(row as object, wide as integer, most as integer) as integer
     ' (what the small ones take is theirs, the others share the rest)
     wide = wide - 40 * (row.Count() - 1)
@@ -289,7 +354,9 @@ end sub
 sub pageDone(o as object, page as object)
     o.batch.Push(pageOf(page))
     if o.batch.Count() = 1 and o.sent = 0 then print "book: the first page laid out "; o.clock.TotalMilliseconds(); " ms after its chapter was asked for"
-    if o.batch.Count() >= 10 or o.sent = 0
+    ' (pictures take their time: what is ready is told each second)
+    if o.batch.Count() >= 10 or o.sent = 0 or o.told.TotalMilliseconds() > 1000
+        o.told.Mark()
         o.sent += o.batch.Count()
         m.top.said = { what: "pages", n: o.n, size: o.size, pages: o.batch, last: false }
         o.batch = []
@@ -297,8 +364,8 @@ sub pageDone(o as object, page as object)
 end sub
 
 ' The pages: lines filled to both edges, headings in the middle, larger and bold; a picture in the
-' middle of a line of its own. THE SOUND TURNS TO PAGES THAT HAVE WORDS: in a chapter with sound a
-' picture, or the few that follow each other, leaves room for some lines on its page.
+' middle of a line of its own. THE SOUND TURNS TO PAGES THAT HAVE WORDS: a picture under words has what
+' is left of their page, one that begins a page leaves room for the words after it.
 sub layOut(text as object, n as integer, size as integer, clock as object, sound as boolean)
     left_ = 160
     right_ = 1760
@@ -306,10 +373,9 @@ sub layOut(text as object, n as integer, size as integer, clock as object, sound
     bottom = 930
     words = text.words
     blocks = text.blocks
-    o = { batch: [], sent: 0, n: n, size: size, clock: clock }
+    o = { batch: [], sent: 0, n: n, size: size, clock: clock, told: CreateObject("roTimespan") }
     page = []
     placed = 0
-    rows = 1
     y = top_
     line = []
     x = left_
@@ -345,8 +411,8 @@ sub layOut(text as object, n as integer, size as integer, clock as object, sound
                 height = Int(pointSize * 1.45)
                 if kind = "h" and page.Count() > 0
                     y += Int(size * 1.2)
-                    ' (no heading at a page's foot)
-                    if y + height * 3 > bottom then y = bottom
+                    ' (no heading at a page's foot; under a picture it is a line of the picture's)
+                    if y + height * 3 > bottom and hasWords(page, false) then y = bottom
                 else if before = "h" and page.Count() > 0
                     y += Int(size * 0.6)
                 else if kind = "p" and block > 0
@@ -379,32 +445,33 @@ sub layOut(text as object, n as integer, size as integer, clock as object, sound
                     end if
                 else
                     placed = i + row.Count()
-                    ' how many rows of them follow each other: each one's share of the page
-                    if i = 0
-                        rows = Int((picturesFrom(words, i) + 2) / 3)
-                    else if words[i - 1].img = invalid
-                        rows = Int((picturesFrom(words, i) + 2) / 3)
+                    ' (the rows still to come, this one among them, share the page)
+                    run_ = picturesFrom(words, i)
+                    rows = Int((run_ + 2) / 3)
+                    wide = right_ - left_
+                    whole = bottom - top_
+                    if count > run_ then whole = whole - textAfter(words, blocks, i + run_, size, wide) - gap
+                    best = rowHeight(row, wide, Int((whole - gap * (rows - 1)) / rows))
+                    room = Int((bottom - y - above - gap * (rows - 1)) / rows)
+                    ' (A PAGE THAT HAS ITS WORDS: all that is left of it is the pictures')
+                    if not hasWords(page, sound)
+                        if page.Count() > 0 and count > run_ then room = room - textAfter(words, blocks, i + run_, size, wide) - gap
                     end if
-                    most = 740
-                    if count = 1
-                        most = bottom - top_
-                    else if sound
-                        most = 560
-                        if rows > 1 then most = Int((680 - rows * gap) / rows)
-                        if most < 160 then most = 160
-                    end if
-                    high = rowHeight(row, right_ - left_, most)
-                    room = bottom - y - above
-                    if high > room and page.Count() > 0
+                    high = rowHeight(row, wide, best)
+                    if page.Count() = 0
+                        room = best
+                    else if room < best
                         ' (the chapter's last: no words come after it to bring its page)
-                        if (room >= 220 and room >= high * 0.6) or (sound and placed = count and room >= 180)
-                            high = rowHeight(row, right_ - left_, room)
+                        if (room >= 260 and room >= best * 0.6) or (sound and i + run_ = count and room >= 150 and hasWords(page, sound))
+                            high = rowHeight(row, wide, room)
                         else
                             pageDone(o, page)
                             page = []
                             y = top_
                             above = 0
                         end if
+                    else
+                        high = rowHeight(row, wide, room)
                     end if
                     if count = 1 then above = Int((bottom - top_ - high) / 2)
                     putRow(page, row, words, i, high, y + above, left_, right_)

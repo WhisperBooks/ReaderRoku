@@ -100,3 +100,22 @@ sub pngSize(file as string, size as object)
         at += 12 + b[1] * 65536 + b[2] * 256 + b[3]
     end for
 end sub
+
+' A file put into cachefs:. IT CAN BE FULL: then the pictures
+' kept of other books go, all but those in `mine` (by their whole names).
+function keepFile(from as string, name as string, mine as object) as boolean
+    if CopyFile(from, name) then return true
+    DeleteFile(name)
+    folder = "cachefs:/pictures"
+    gone = 0
+    for each one in CreateObject("roFileSystem").GetDirectoryListing(folder)
+        if mine[folder + "/" + one] = invalid
+            if DeleteFile(folder + "/" + one) then gone++
+        end if
+    end for
+    print "pictures: no room - "; gone; " of other books thrown away"
+    if gone = 0 then return false
+    if CopyFile(from, name) then return true
+    DeleteFile(name)
+    return false
+end function

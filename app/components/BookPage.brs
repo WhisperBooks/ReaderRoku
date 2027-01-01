@@ -385,7 +385,12 @@ end sub
 
 ' The chapter was heard: the next one, its sound going on when it is the same file's.
 sub chapterOver()
-    if m.n + 1 >= m.chapters.Count()
+    ' (a licence and the like after the last chapter that is read: the book was heard to its end)
+    more = false
+    for i = m.n + 1 to m.chapters.Count() - 1
+        if m.chapters[i] then more = true
+    end for
+    if not more
         print "page: the book's end"
         m.playing = false
         m.audio.control = "pause"

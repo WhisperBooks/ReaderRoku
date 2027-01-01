@@ -224,4 +224,19 @@ notes/Roku.md. No package.
 - SEEN HERE (the simulator, a made book): each kind, 3200 x 2400, a run of three, the cover's page, one not in the book,
   four sizes of text; a book without pictures the same as in 12, dot for dot. NOT SEEN: Roku's own loading.
 
-Last number used: 13
+Zip 14 (on top of 13): THE PICTURES LARGER. Changed: picture.brs, BookTask, BookPage, CoverTask (.brs), manifest,
+CLAUDE.md, notes/Roku.md. No package.
+- THE OWNER 2026-12-31 15:13, of 1.0.13 with picture books: "The actual image placement was OK - some were boring images
+  and/or too small though".
+- WHY: Gutenberg's pictures are about 400 x 420 dots, and a chapter with sound held each to 560 high and twice its size.
+  Now a picture has all that is left of its page: under words what they leave; at a page's top what the words after it
+  (a third of a page at most) leave. Up to three times its own size. Rows that follow each other share the page.
+- cachefs: FULL: the pictures kept of other books go (keepFile), then tmp: (loose-N, gone with the next book). Before,
+  the page had the picture's words instead. In the simulator each second book is written to tmp:, its folder there
+  lists nothing; why is not known. TO SEE in his log: "pictures: no room", "book: no room for a picture".
+- Pages are told each second while they are laid out: 40 pictures take 10 s and more.
+- THE BOOK ENDS after its last chapter with sound: Gutenberg's licence is not turned to, no place is kept in it.
+  Its notices that were heard: Epubunum zip 872, the books built again.
+- SEEN HERE (the simulator, real books: Johnny Crow's Party, The Three Little Pigs, The Slant Book). NOT SEEN: Roku.
+
+Last number used: 14
